@@ -13,7 +13,8 @@
 
 Teste de fumo do texto semanal contra modelos locais do Ollama: entrevista, perfil, diagnostico e
 estrategia, item de preco na base, plano semanal, worker uma vez (Copywriter e Revisor) e lote.
-Regista o tempo por passo, as voltas do Revisor por publicacao e as saidas invalidas por papel.
+Regista tempos, voltas, codigos de violacao do ultimo parecer e saidas invalidas por papel.
+As notas livres do modelo ficam fora do relatorio.
 Com `--eval-only`, gera um par da comparacao 2C (simples e especializado), depois do perfil,
 estrategia e kit, sem plano semanal nem posts. Nao cria julgamentos nem decisoes humanas.
 

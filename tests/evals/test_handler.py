@@ -346,6 +346,28 @@ def test_a_requeued_job_does_not_close_its_item(make_eval_rig: MakeEvalRig) -> N
     assert rig.run(run_id).status == "running"
 
 
+@pytest.mark.parametrize("wrong_field", ["eval_item_id", "eval_run_id"])
+def test_reconcile_closes_only_the_item_of_a_job_with_inconsistent_ids(
+    make_eval_rig: MakeEvalRig, wrong_field: str
+) -> None:
+    rig = make_eval_rig(briefs=ONE_BRIEF)
+    run_id, simple, specialized = one_run(rig)
+    with rig.factory.begin() as session:
+        job = session.get_one(Job, specialized.job_id)
+        job.payload = {**job.payload, wrong_field: simple.id}
+    rig.handler.handle(rig.claim(specialized))
+    assert rig.job_of(specialized).status == "succeeded"
+    assert rig.content.llm.requests == []
+    assert rig.handler.reconcile() == 1
+    assert rig.item(specialized.id).status == "failed"
+    assert rig.item(simple.id).status == "queued"
+    rig.process(simple, simple_script())
+    assert rig.run(run_id).status == "ready"
+    assert rig.handler.reconcile() == 0
+    assert rig.item(simple.id).status == "succeeded"
+    assert rig.start() != run_id
+
+
 def test_worker_generic_failure_path_fails_the_item_when_the_job_dies(
     make_eval_rig: MakeEvalRig, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -406,6 +428,33 @@ def test_worker_killed_mid_item_reruns_and_counts_all_cost(make_eval_rig: MakeEv
 
 
 # --- isolamento ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("recovery", ["orphan", "expired", "no_handler"])
+def test_malformed_eval_job_cannot_mark_a_weekly_post_as_failed(
+    make_eval_rig: MakeEvalRig, recovery: str
+) -> None:
+    rig = make_eval_rig(briefs=ONE_BRIEF)
+    content = rig.content
+    post_id = content.seed_post(lifecycle="drafting")
+    _, simple, specialized = one_run(rig)
+    rig.process(simple, simple_script())
+    with rig.factory.begin() as session:
+        job = session.get_one(Job, specialized.job_id)
+        job.payload = {**job.payload, "post_id": post_id}
+        job.max_attempts = 1
+    if recovery == "no_handler":
+        assert Worker(content.queue, content.pipeline, "w1").run_once()
+    else:
+        rig.claim(specialized)
+        if recovery == "orphan":
+            assert content.queue.requeue_orphans(grace=timedelta(minutes=5)) == 1
+        else:
+            content.expire_leases()
+            assert content.queue.requeue_expired() == 1
+    assert rig.handler.reconcile() == 1
+    assert rig.item(specialized.id).status == "failed"
+    assert content.post(post_id).last_error is None
 
 
 def test_eval_package_never_touches_weekly_tables(make_eval_rig: MakeEvalRig) -> None:

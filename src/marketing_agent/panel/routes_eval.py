@@ -16,7 +16,7 @@ from marketing_agent.evals.judging import (
     RunNotReady,
     StaleJudgement,
 )
-from marketing_agent.evals.report import RevealPending
+from marketing_agent.evals.report import NoComparablePairs, RevealPending
 from marketing_agent.evals.runs import (
     EVAL_START_ERRORS,
     EstimateChanged,
@@ -56,6 +56,8 @@ def eval_errors() -> Iterator[None]:
         yield
     except EvalNotFound:
         raise HTTPException(404, "Par ou corrida inexistente.") from None
+    except NoComparablePairs:
+        raise HTTPException(409, "Não há pares comparáveis para decidir sobre os papéis.") from None
     except (AlreadyRevealed, RevealBlocked, RunNotReady, StaleJudgement, RevealPending):
         raise HTTPException(
             409, "A avaliação mudou ou ainda não permite esta ação. Recarregue."

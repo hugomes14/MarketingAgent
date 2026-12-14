@@ -29,9 +29,25 @@
 <p>A latência soma execuções encerradas de todas as tentativas, sem fila/backoff; pacotes com tempos incompletos não entram na média/máximo.</p>
 <p>O teto controla reservas estimadas; preços ou consumo efetivos do fornecedor podem causar diferenças no acerto. Não é garantia absoluta de faturação.</p>
 <p>Concordância com o Revisor (qualquer volta): {{ report.reviewer_agreement.matched }}/{{ report.reviewer_agreement.total }} erros marcados no especializado. A correspondência de tipos é descritiva; não mede verdade factual nem causalidade.</p>
+<section class="cartao">
+<h2>Respostas por par</h2>
+{% if report.results %}
+<p>Tempo médio por par (última resposta): {{ report.mean_seconds }} s.</p>
+<ol>
+{% for result in report.results %}
+<li>Par {{ loop.index }} · A = {{ result.side_a_path }}, B = {{ result.side_b_path }} ·
+Escolha: {{ 'empate' if result.better == 'empate' else result.better|upper }} · {{ result.seconds_spent }} s
+{% if result.note %}<p class="texto">{{ result.note }}</p>{% endif %}</li>
+{% endfor %}
+</ol>
+{% else %}
+<p class="aviso atencao">Sem pares comparáveis. Este relatório permite verificar custos e falhas.</p>
+{% endif %}
+</section>
 <section class="cartao"><h2>Limitações</h2><ul>{% for limitation in report.limitations %}<li>{{ limitation }}</li>{% endfor %}</ul></section>
 <section class="cartao"><h2>Decisões do responsável</h2>
 <ul>{% for decision in report.decisions %}<li>{{ decision.role }}: {{ decision.decision }} — {{ decision.justificacao }} ({{ decision.actor }}, {{ decision.at.strftime('%Y-%m-%d %H:%M') }} UTC)</li>{% else %}<li>Ainda não há decisões registadas.</li>{% endfor %}</ul>
+{% if report.pairs %}
 <form method="post" action="/avaliacao/{{ report.run_id }}/decisao">
 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 <label>Papel <select name="role" required><option value="">Escolher</option>{% for role in ['copywriter', 'designer', 'revisor'] %}<option value="{{ role }}">{{ role|capitalize }}</option>{% endfor %}</select></label>
@@ -39,6 +55,7 @@
 <label>Justificação <textarea name="justificacao" required maxlength="2000"></textarea></label>
 <button type="submit">Registar decisão</button>
 </form>
+{% else %}<p>Para decidir sobre os papéis, conclua uma avaliação com pelo menos um par comparável.</p>{% endif %}
 </section>
 <p>{{ report.question }}</p>
 {% endblock %}

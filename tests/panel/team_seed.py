@@ -37,7 +37,7 @@ class TeamSeed:
     _eval: str | None = None
     _slot: int = 0
 
-    def seed_run(self, role, status, started_at=None, ended_at=None):
+    def seed_run(self, role, status, started_at=None, ended_at=None, *, trigger="team-test"):
         start = started_at or self.clock.now()
         end = (
             ended_at
@@ -48,7 +48,7 @@ class TeamSeed:
             brand_id=self.brand_id,
             role=role,
             spec_version=1,
-            trigger="team-test",
+            trigger=trigger,
             status=status,
             started_at=start,
             ended_at=end,

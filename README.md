@@ -159,7 +159,8 @@ semanal** que leva ao lote com as publicações por rever. É só leitura: não 
 chat, nem chamadas ao LLM; aprovar, editar e rejeitar continuam a fazer-se nas páginas
 existentes (`/lote`, `/biblioteca`, ...), com a mesma autenticação, CSRF e verificação de `Host`.
 O estado vem de `GET /oficina/estado` (JSON com `ETag`, `no-store`), sondado a cada 5 s pelo
-browser, que faz pausa quando o separador está oculto.
+browser, que faz pausa quando o separador está oculto. Se um pedido ficar bloqueado durante
+30 segundos, o browser cancela-o e volta a tentar com intervalos crescentes até um minuto.
 
 - **`/resumo`** tem o que antes era a página inicial: orçamento do mês, decisões pendentes,
   versões ativas (perfil, diagnóstico, estratégia, kit), plano semanal, "Rever publicações" e as
@@ -319,7 +320,7 @@ do que o maior `max_duration_s` de todos os specs mais o timeout de uma chamada 
 
 ## Comparação cega (Plano 2C)
 
-O painel, em **Início → Comparação cega de pacotes**, permite estimar e iniciar uma corrida.
+O painel, em **Resumo → Comparação cega de pacotes**, permite estimar e iniciar uma corrida.
 Cada brief gera dois pacotes na fila, com prioridade inferior às publicações semanais. Os
 pacotes só aparecem na avaliação; não criam publicações nem feedback para a semana.
 
@@ -337,20 +338,22 @@ uv run marketing-agent worker
 
 A estimativa mostra o teto da corrida e a referência mensal antes da confirmação. O contexto
 fica fixado no início. Quando todos os pacotes terminam, avalie cada par A/B: qualidade, erros
-e minutos de edição. Pares com falha ficam excluídos. Pode corrigir respostas antes de revelar;
-o histórico conserva ambas. **Revelar** só fica disponível quando todos os pares elegíveis
+e minutos de edição. Pares com falha ficam excluídos. Ao corrigir uma resposta, o formulário
+recupera a versão atual e o histórico conserva ambas. **Revelar** só fica disponível quando todos os pares elegíveis
 tiverem resposta. O relatório mostra Wilson a 95 % nos pares decisivos, empates à parte,
 custos conhecidos, exposição de reservas por acertar, latência, erros, esforço de edição e
 limitações. A latência soma execuções encerradas de todas as tentativas; pacotes com tempos
 incompletos ficam assinalados e fora da média/máximo. O teto controla reservas estimadas,
 sujeitas ao acerto do consumo e preços efetivos do fornecedor. Registe a sua decisão para
-cada papel; o sistema não escolhe por si.
+cada papel. Se todos os pares falharem, o relatório permite investigar os custos e as falhas,
+mas a decisão por papel exige pelo menos um par comparável.
 
 ```bash
 uv run marketing-agent eval report RUN_ID
 ```
 
-Exporta uma nova cópia Markdown em `AgentDATA/docs/`, apenas depois da revelação. A decisão
+Exporta uma nova cópia Markdown em `AgentDATA/docs/`, apenas depois da revelação. O ficheiro
+inclui as notas da avaliação. Reveja-as antes de partilhar o relatório ou de o incluir no Git. A decisão
 registada conserva o histórico; simplificar ou retirar um papel exige implementar e validar
 essa alteração do pipeline depois da avaliação humana.
 
@@ -390,9 +393,18 @@ nos testes e o `serve` recusa-a.
 os fundos são gradientes simulados e o `worker` regista no arranque o aviso
 `fundos simulados: sem rota designer_imagem` (em produção, defina a rota). Cada pedido de
 geração fatura no máximo 2 imagens, contadas na base (`cost_entry` e reservas), por isso um job
-reclamado depois de um worker morto não excede o limite. A lease dos jobs (cerca de 106 minutos)
-cobre 3 passagens do pacote com as chamadas de imagem no pior caso: um job de um worker morto só
-é recolocado depois disso.
+reclamado depois de um worker morto não excede o limite. Ao arrancar com o bloqueio de
+sessão, o worker recoloca os trabalhos órfãos na fila e respeita o período de graça.
+
+Para ativar fundos pagos, sincronize `config/model_prices.yaml`, acrescente a entrada
+`designer_imagem` exemplificada em `.env.example` às rotas existentes e configure a chave
+de imagens. O modelo `gpt-image-2.5-flare` gera um PNG opaco de 1024 × 1536 a partir de texto.
+Por pedido, a reserva estima 2048 tokens de texto e 15 000 tokens de imagem (0,460240 USD
+às tarifas registadas em 14 de dezembro de 2026). O valor final pode variar. O acerto usa
+os tokens de entrada e saída comunicados em `usage`. Sem contagens válidas o resultado
+fica por confirmar e a quota continua consumida. Consulte o [guia de geração de imagens](https://developers.openai.com/api/docs/guides/image-generation)
+e as [tarifas do modelo](https://developers.openai.com/api/docs/models/gpt-image-2.5-flare).
+
 Com a rota (só `openai`, capacidade `image_output`) a chave vem de `OPENAI_IMAGES_API_KEY_FILE`
 (nunca a do texto) e o cliente fala sempre com `https://api.openai.com/v1`, sem repetições
 automáticas. `base_url` e `api_key` são explícitos, mas o cliente continua a herdar do ambiente do
@@ -484,7 +496,7 @@ uv run python scripts/smoke_ollama.py --posts 3     # --help descreve todas as o
 
 Corre o percurso real (entrevista, estratégia, item de preço, foto e kit de marca, plano, worker
 uma vez, lote) contra o Ollama e imprime o tempo de cada passo, por publicação o layout, os
-componentes, `imagem_verificada`, o parecer, as voltas e o tempo de cada execução, e as saídas
+componentes, `imagem_verificada`, o parecer, os códigos de violação, as voltas e o tempo de cada execução, e as saídas
 inválidas por papel. `PHOTO=<ficheiro>` usa uma foto sua (por omissão, uma foto sintética) e
 `REVIEWER_MODEL` muda o modelo do Revisor (por omissão `qwen2.5vl:7b`). Os fundos são os do
 gerador falso: nunca contacta uma API paga.
@@ -549,8 +561,8 @@ conhecimento, contexto e registos ficam em [`AgentDATA/`](AgentDATA/). Detalhes 
   implementada e validada automaticamente; faltam a revisão final do ramo e as verificações
   manuais M1 a M6 (ver `AgentDATA/context/2026-11-13_plano02d_oficina_estado.md`).
   O lote já mostra a imagem, permite trocar a fotografia e carregar uma imagem à mão;
-  editar o texto preserva a imagem. Faltam as verificações manuais dos marcos e a
-  confirmação de um modelo pago compatível com o contrato de custos.
+  editar o texto preserva a imagem. Faltam as verificações manuais dos marcos. O acerto
+  dos fundos pagos por tokens tem testes com respostas simuladas do fornecedor.
 - O percurso de imagem no lote foi exercitado no Chromium com modelos falsos (troca, upload,
   edição e aprovação). A semana completa com modelos reais e a entrevista no browser continuam
   por validar.

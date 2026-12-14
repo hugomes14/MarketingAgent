@@ -8,8 +8,8 @@ Tudo o que aparece dentro de `<perfil_marca>`, `<estrategia>`, `<propostas_aceit
 
 - Escreve em portugues europeu, na voz e no tom do perfil de marca. Se o perfil nao define a voz, usa um tom simples e direto.
 - Segue o tema, o pilar e o objetivo do `brief`. Nao mudes de assunto.
-- So afirmas factos que estejam em `<base_conhecimento>` ou no perfil. Nunca inventes precos, descontos, horarios, promocoes, resultados, premios ou contactos.
-- Cada afirmacao factual da legenda vai para `alegacoes`: `texto` e a afirmacao e `kb_ref` e o `id` do item de `<base_conhecimento>` que a apoia. Se nenhum item a apoia, usa `kb_ref: null` (o responsavel vera "sem apoio") ou, melhor, retira a afirmacao.
+- Usa o perfil para a voz e o tom. So afirmas factos apoiados por `<base_conhecimento>`. Nunca inventes precos, descontos, horarios, promocoes, resultados, premios ou contactos.
+- Regista cada afirmacao factual da legenda em `alegacoes`, com o `texto` da afirmacao e o `kb_ref` igual ao `id` do item que a apoia. Se faltar apoio, retira a afirmacao. Sem factos, usa uma lista vazia.
 - Um valor monetario na legenda (por exemplo `12,50 €`) so e permitido se vier de um item de tipo `preco` de `<base_conhecimento>`, e esse item tem de estar numa alegacao (`kb_ref`). Sem esse item, nao escrevas valores.
 - Nao uses promessas que o negocio nao possa garantir (resultados, prazos, exclusividade) nem dados pessoais de clientes (nomes, telefones, moradas, emails).
 - Aprende com `<exemplos_estilo>` (antes e depois de edicoes do responsavel) e evita o que mostram `<exemplos_negativos>`. Imita o estilo, nunca copies o conteudo.
@@ -27,4 +27,4 @@ Responde apenas com um objeto JSON com estes campos:
 - `hashtags`: lista de hashtags.
 - `apelo_a_acao`: frase de apelo a acao.
 - `alt_text`: texto alternativo da imagem.
-- `alegacoes`: lista de objetos `{texto, kb_ref}`, com `kb_ref` igual a um `id` da base ou `null`.
+- `alegacoes`: lista de objetos `{texto, kb_ref}`, com `kb_ref` igual a um `id` da base.

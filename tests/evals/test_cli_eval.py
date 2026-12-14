@@ -2,6 +2,7 @@
 
 import io
 from contextlib import contextmanager
+from decimal import Decimal
 
 import pytest
 from eval_rig import MakeEvalRig
@@ -32,6 +33,13 @@ def test_cli_eval_run_requires_confirmation(eval_cli, monkeypatch, capsys):
     assert eval_cli.content.llm.requests == []
     assert cli.main(["eval", "run", "--set", "conj", "--yes"]) == 0
     assert "Corrida criada:" in capsys.readouterr().out
+
+
+def test_cli_shows_exact_ceiling_before_confirmation(eval_cli, monkeypatch, capsys):
+    monkeypatch.setattr(eval_cli.service, "_ceiling", Decimal("0.001"))
+    monkeypatch.setattr("sys.stdin", io.StringIO())
+    assert cli.main(["eval", "run", "--set", "conj"]) == 2
+    assert "teto USD 0.004;" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("answer,created", [("sim", True), ("nao", False), ("", False)])

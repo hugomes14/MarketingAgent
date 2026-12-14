@@ -228,6 +228,17 @@ def test_report_lists_time_per_step_rounds_and_invalid_outputs() -> None:
     assert report.is_success
 
 
+def test_report_distinguishes_unsupported_claims_from_visual_problems() -> None:
+    report = sample_report()
+    report.posts[1] = smoke.PostOutcome(
+        "2026-W47-2", "in_review", 2, "rever", None,
+        violations=("alegacao_sem_apoio", "imagem_inadequada"),
+    )  # fmt: skip
+    out = smoke.format_report(report)
+    assert "parecer=aprovar\n      violacoes: nenhuma" in out
+    assert "parecer=rever\n      violacoes: alegacao_sem_apoio, imagem_inadequada" in out
+
+
 def test_report_flags_failures_and_posts_without_a_review() -> None:
     report = sample_report()
     report.posts[1] = smoke.PostOutcome("2026-W47-2", "drafting", 1, None, "NeedsHuman")

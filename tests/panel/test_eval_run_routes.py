@@ -1,5 +1,7 @@
 """Estimativa e progresso sem fuga da atribuicao cega dos percursos."""
 
+from decimal import Decimal
+
 from eval_panel_fixtures import evaluation
 
 from marketing_agent.db.models import EvalItem, EvalRun
@@ -15,6 +17,14 @@ def test_estimate_shown_before_start(evaluation):
     response = panel.post("/avaliacao", {"conjunto": "conj", "teto": "6", "versao": "1"})
     assert response.status_code == 303
     assert panel.get(response.headers["location"]).status_code == 200
+
+
+def test_visible_estimate_matches_confirmation_below_one_cent(evaluation, monkeypatch):
+    panel, rig = evaluation
+    monkeypatch.setattr(rig.service, "_ceiling", Decimal("0.001"))
+    page = panel.get("/avaliacao/nova?conjunto=conj")
+    assert "Teto estimado: 0.004 USD" in page.text
+    assert 'name="teto" value="0.004"' in page.text
 
 
 def test_start_refuses_changed_estimate(evaluation):

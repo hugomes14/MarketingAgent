@@ -211,6 +211,14 @@ def test_start_run_requires_a_usable_simples_route(make_eval_rig: MakeEvalRig) -
 # --- confirmacao da estimativa ----------------------------------------------------------------
 
 
+@pytest.mark.parametrize("value", ["sNaN", "NaN", "Infinity", "-Infinity"])
+def test_start_run_refuses_non_finite_confirmation(make_eval_rig: MakeEvalRig, value: str) -> None:
+    rig = make_eval_rig()
+    with pytest.raises(EstimateChanged):
+        rig.service.start_run(rig.brand_id, SET_NAME, Decimal(value), "ana")
+    assert table_counts(rig) == [0, 0, 0, 0]
+
+
 def test_start_run_refuses_a_stale_confirmation(make_eval_rig: MakeEvalRig) -> None:
     rig = make_eval_rig()
     with pytest.raises(EstimateChanged):

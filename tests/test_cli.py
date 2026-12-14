@@ -127,11 +127,13 @@ def test_sync_prices_loads_repo_file(
 ) -> None:
     path = REPO_ROOT / "config" / "model_prices.yaml"
     code, out, _ = run(capsys, "sync-prices", "--file", str(path))
-    assert code == 0 and out.strip() == "6 precos sincronizados"
+    assert code == 0 and out.strip() == "7 precos sincronizados"
+    image = PriceBook(session_factory).get("openai", "gpt-image-2.5-flare")
+    assert image.image_token_reserve is not None
     price = PriceBook(session_factory).get("anthropic", "claude-haiku-5-5")
     assert price.price_version == "2026-11-05"
     code, out, _ = run(capsys, "sync-prices", "--file", str(path))  # repetir e no-op
-    assert code == 0 and out.strip() == "6 precos sincronizados"
+    assert code == 0 and out.strip() == "7 precos sincronizados"
 
 
 def test_sync_prices_default_path_comes_from_settings(
@@ -139,7 +141,7 @@ def test_sync_prices_default_path_comes_from_settings(
 ) -> None:
     monkeypatch.setenv("MODEL_PRICES_PATH", str(REPO_ROOT / "config" / "model_prices.yaml"))
     code, out, _ = run(capsys, "sync-prices")
-    assert code == 0 and "6 precos" in out
+    assert code == 0 and "7 precos" in out
 
 
 def test_sync_prices_several_files(
@@ -154,7 +156,7 @@ def test_sync_prices_several_files(
         "--file",
         str(config / "model_prices.local.yaml"),
     )
-    assert code == 0 and out.strip() == "10 precos sincronizados"
+    assert code == 0 and out.strip() == "11 precos sincronizados"
     assert PriceBook(session_factory).get("openai", "qwen2.5:14b").tiers[0].input_per_million == 0
     vision = PriceBook(session_factory).get("openai", "qwen2.5vl:7b")
     assert vision.price_version == "local-2026-11-09"

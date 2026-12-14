@@ -153,7 +153,11 @@ class EvalRunService:
         if expected_set_version is not None and expected_set_version != version:
             raise EvalSetMismatch
         estimate = self._estimate_of(brand_id, prepared)
-        if confirmed_upper_bound_usd != estimate.upper_bound_usd:
+        # Comparar diretamente um sNaN levanta InvalidOperation em vez de EstimateChanged.
+        if (
+            not confirmed_upper_bound_usd.is_finite()
+            or confirmed_upper_bound_usd != estimate.upper_bound_usd
+        ):
             raise EstimateChanged
         try:
             with self._session_factory.begin() as session:

@@ -8,6 +8,7 @@ import pytest
 from sqlalchemy import event
 from team_seed import team_queries, team_seed
 
+from marketing_agent.content.package_costs import run_trigger
 from marketing_agent.db.models import Brand, Post
 from marketing_agent.oficina.estado import team_state_json
 
@@ -33,11 +34,17 @@ def test_running_job_attributed_to_current_role(team_seed, team_queries):
     seed = team_seed
     post = seed.seed_post("drafting")
     now = seed.clock.now()
+    job = seed.seed_job(post_id=post.id, updated_at=now - timedelta(seconds=30))
     seed.seed_run(
-        "copywriter", "succeeded", now - timedelta(seconds=20), now - timedelta(seconds=10)
+        "copywriter",
+        "succeeded",
+        now - timedelta(seconds=20),
+        now - timedelta(seconds=10),
+        trigger=run_trigger("copy", job.id),
     )
-    seed.seed_run("revisor", "running", now - timedelta(seconds=5))
-    seed.seed_job(post_id=post.id, updated_at=now - timedelta(seconds=30))
+    seed.seed_run(
+        "revisor", "running", now - timedelta(seconds=5), trigger=run_trigger("review", job.id)
+    )
     data = agents(team_queries, seed)
     assert data["revisor"].estado == "a_trabalhar" and data["copywriter"].estado == "inativo"
 
@@ -52,11 +59,13 @@ def test_worker_killed_mid_job_shows_desatualizado(team_seed, team_queries):
     seed = team_seed
     post = seed.seed_post("drafting")
     now = seed.clock.now()
-    seed.seed_run("revisor", "running", now - timedelta(minutes=9))
-    seed.seed_job(
+    job = seed.seed_job(
         post_id=post.id,
         updated_at=now - timedelta(minutes=10),
         locked_until=now - timedelta(seconds=1),
+    )
+    seed.seed_run(
+        "revisor", "running", now - timedelta(minutes=9), trigger=run_trigger("review", job.id)
     )
     assert agents(team_queries, seed)["revisor"].estado == "desatualizado"
 
@@ -103,6 +112,40 @@ def test_dead_job_unresolved_until_post_regenerated_or_cancelled(
 def test_eval_job_failures_do_not_raise_erro(team_seed, team_queries):
     team_seed.seed_job("dead", kind="eval_package")
     assert {a.estado for a in agents(team_queries, team_seed).values()} == {"inativo"}
+
+
+def test_failed_job_does_not_inherit_failure_from_another_post(team_seed, team_queries):
+    # O segundo post ficou na fila durante a falha do Designer no primeiro.
+    seed = team_seed
+    first = seed.seed_post("drafting")
+    second = seed.seed_post("drafting")
+    now = seed.clock.now()
+    created = now - timedelta(minutes=2)
+    a = seed.seed_job("failed", first.id, created_at=created, updated_at=now - timedelta(minutes=1))
+    b = seed.seed_job("dead", second.id, created_at=created, updated_at=now)
+    seed.seed_run("designer", "failed", created, a.updated_at, trigger=run_trigger("design", a.id))
+    seed.seed_run(
+        "revisor",
+        "succeeded",
+        now - timedelta(seconds=10),
+        now,
+        trigger=run_trigger("review", b.id),
+    )
+    designer = team_queries.agent_panel(seed.brand_id, "designer")
+    reviewer = team_queries.agent_panel(seed.brand_id, "revisor")
+    assert [f.post_id for f in designer.falhas] == [first.id]
+    assert [f.post_id for f in reviewer.falhas] == [second.id]
+
+
+def test_running_eval_job_uses_its_own_item_trigger(team_seed, team_queries):
+    seed = team_seed
+    job = seed.seed_job(kind="eval_package")
+    seed.seed_run("designer", "succeeded", trigger=f"eval_item:{job.payload['eval_item_id']}")
+    seed.clock.advance(timedelta(seconds=1))
+    seed.seed_run("revisor", "succeeded", trigger="eval_item:outro")
+    data = agents(team_queries, seed)
+    assert data["designer"].estado == "a_trabalhar"
+    assert data["revisor"].estado == "inativo"
 
 
 def test_manual_review_job_belongs_to_revisor(team_seed, team_queries):
@@ -240,14 +283,14 @@ def test_claim_window_uses_lease_when_updated_at_is_old(team_seed, team_queries)
     post = seed.seed_post("drafting")
     now = seed.clock.now()
     seed.seed_run("copywriter", "succeeded", now - timedelta(hours=1), now - timedelta(minutes=59))
-    seed.seed_job(
+    job = seed.seed_job(
         post_id=post.id,
         created_at=now - timedelta(days=1),
         updated_at=now - timedelta(days=1),
         locked_until=now + content_job_lease(time_multiplier=1),
     )
     seed.clock.advance(timedelta(seconds=1))
-    seed.seed_run("revisor", "running")
+    seed.seed_run("revisor", "running", trigger=run_trigger("review", job.id))
     data = agents(team_queries, seed)
     assert data["revisor"].estado == "a_trabalhar" and data["copywriter"].estado == "inativo"
 

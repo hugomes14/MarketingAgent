@@ -86,6 +86,21 @@ class DecisionView:
 
 
 @dataclass(frozen=True)
+class PairResult:
+    """Lados revelados e resposta em vigor, na ordem em que os pares foram apresentados."""
+
+    side_a_path: str
+    better: str
+    seconds_spent: int
+    note: str | None
+
+    @property
+    def side_b_path(self) -> str:
+        """Percurso complementar ao lado A registado no julgamento."""
+        return "simples" if self.side_a_path == "especializado" else "especializado"
+
+
+@dataclass(frozen=True)
 class EvalReport:
     """Resultados agregados apos revelacao; nunca inclui uma recomendacao automatica."""
 
@@ -103,11 +118,20 @@ class EvalReport:
     actual_usd: Decimal
     reviewer_agreement: ReviewerAgreement
     decisions: tuple[DecisionView, ...]
+    results: tuple[PairResult, ...]
     limitations: tuple[str, ...] = LIMITACOES
     question: str = PERGUNTA_D35
     pending_usd: Decimal = Decimal(0)
     unknown_usd: Decimal = Decimal(0)
     unsettled_reservations: int = 0
+
+    @property
+    def mean_seconds(self) -> Decimal | None:
+        """Media das respostas ativas, sem contar a mesma avaliacao duas vezes nas correcoes."""
+        if not self.results:
+            return None
+        total = sum(result.seconds_spent for result in self.results)
+        return (Decimal(total) / len(self.results)).quantize(Decimal("0.1"))
 
     @property
     def accounting_incomplete(self) -> bool:

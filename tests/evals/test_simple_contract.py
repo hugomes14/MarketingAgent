@@ -7,6 +7,7 @@ from decimal import Decimal
 import pytest
 from pydantic import ValidationError
 
+from marketing_agent.agents.copywriter import COPYWRITER_DIR
 from marketing_agent.agents.simples import SIMPLES_DIR
 from marketing_agent.cli import WORKER_ROLES, _build_worker_router
 from marketing_agent.config import Settings
@@ -104,7 +105,7 @@ def test_validate_simple_checks_every_channel_limit_and_kb_ref() -> None:
 
 def test_simples_spec_is_registered_with_the_agreed_contract() -> None:
     spec = load_content_specs().simple
-    assert (spec.role, spec.name, spec.version) == ("simples", "pacote", 1)
+    assert (spec.role, spec.name, spec.version) == ("simples", "pacote", 2)
     assert spec.loop_type.value == "structured" and spec.output_schema == "PacoteSimples"
     assert spec.required_capabilities == {"text", "json_schema"}
     assert spec.writes == [] and spec.tools == [] and spec.validators == []
@@ -112,6 +113,14 @@ def test_simples_spec_is_registered_with_the_agreed_contract() -> None:
     assert spec.limits.max_steps == 4 and spec.limits.max_tokens == 60000
     assert spec.limits.max_cost_usd == Decimal("0.80") and spec.limits.max_duration_s == 300
     assert spec.max_output_tokens == 2000 and Decimal("0") <= spec.budget_share_hint <= 1
+
+
+@pytest.mark.parametrize("role_dir", [COPYWRITER_DIR, SIMPLES_DIR])
+def test_both_paths_require_kb_support_for_claims(role_dir):
+    prompt = (role_dir / "prompt.md").read_text(encoding="utf-8")
+    assert "So afirmas factos apoiados por `<base_conhecimento>`" in prompt
+    assert "Se faltar apoio, retira a afirmacao" in prompt
+    assert "kb_ref: null" not in prompt
 
 
 def test_prompt_is_ascii_data_only_and_never_mentions_a_review() -> None:

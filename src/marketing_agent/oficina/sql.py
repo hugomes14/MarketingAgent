@@ -9,6 +9,7 @@ from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.sql.selectable import Subquery
 
+from marketing_agent.content.package_costs import EVAL_ITEM_TRIGGER_PREFIX, RUN_STEPS, run_trigger
 from marketing_agent.db.models import AgentRun, EvalRun, Job, Post, PostRevision
 from marketing_agent.jobs.queue import EVAL_PACKAGE_JOB, GENERATE_POST_JOB, REVIEW_POST_JOB
 from marketing_agent.oficina.papeis import Papel
@@ -38,6 +39,19 @@ def latest_revision(brand_id: str) -> Subquery:
     )
 
 
+def _belongs_to_job() -> ColumnElement[bool]:
+    # Jobs do mesmo lote partilham a janela entre criacao e falha. O trigger identifica
+    # o pedido mesmo depois de o worker libertar a lease e sobrescrever updated_at.
+    triggers = [func.concat(run_trigger(step, ""), Job.id) for step in RUN_STEPS]
+    return or_(
+        and_(Job.type.in_(POST_JOBS), AgentRun.trigger.in_(triggers)),
+        and_(
+            Job.type == EVAL_PACKAGE_JOB,
+            AgentRun.trigger == EVAL_ITEM_TRIGGER_PREFIX + Job.payload["eval_item_id"].astext,
+        ),
+    )
+
+
 def _job_role(brand_id: str, now: datetime, lease: timedelta) -> ColumnElement[str]:
     start = case(
         (Job.status == "running", func.greatest(Job.updated_at, Job.locked_until - lease)),
@@ -63,7 +77,10 @@ def _job_role(brand_id: str, now: datetime, lease: timedelta) -> ColumnElement[s
     role = (
         select(AgentRun.role)
         .where(
-            AgentRun.brand_id == brand_id, eligible_role, AgentRun.started_at.between(start, end)
+            AgentRun.brand_id == brand_id,
+            eligible_role,
+            _belongs_to_job(),
+            AgentRun.started_at.between(start, end),
         )
         .order_by(failed_first.desc(), AgentRun.started_at.desc(), AgentRun.id.desc())
         .limit(1)
@@ -77,7 +94,6 @@ def _job_role(brand_id: str, now: datetime, lease: timedelta) -> ColumnElement[s
 def job_snapshot(brand_id: str, now: datetime, lease: timedelta) -> Subquery:
     """Jobs da marca com papel inferido pela ultima execucao na janela da tentativa.
 
-    Depende do worker unico imposto por PostgreSQL: numa janela so ha um pipeline ativo.
     `claim` legado nao atualiza updated_at; a lease da a fronteira inferior real. Um job de
     avaliacao nunca cria uma falha de post, mesmo que o payload esteja malformado.
     """

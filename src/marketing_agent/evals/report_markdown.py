@@ -7,7 +7,23 @@ from marketing_agent.evals.report_types import EvalReport, PathReport
 
 
 def _text(value: str) -> str:
-    return re.sub(r"([\\`*_{}\[\]()#!|])", r"\\\1", html.escape(value)).replace("\n", " ")
+    # Markdown tambem interpreta CR isolado como fim de linha.
+    inline = " ".join(value.splitlines())
+    return re.sub(r"([\\`*_{}\[\]()#!|])", r"\\\1", html.escape(inline))
+
+
+def _pair_lines(report: EvalReport) -> list[str]:
+    if not report.results:
+        return ["Sem pares comparáveis. Este relatório permite verificar custos e falhas."]
+    lines = [f"Tempo médio por par (última resposta): {report.mean_seconds} s.", ""]
+    for index, result in enumerate(report.results, 1):
+        choice = "empate" if result.better == "empate" else result.better.upper()
+        line = (
+            f"- Par {index} · A = {result.side_a_path}, B = {result.side_b_path} · "
+            f"Escolha: {choice} · {result.seconds_spent} s"
+        )
+        lines.append(f"{line} · {_text(result.note)}" if result.note else line)
+    return lines
 
 
 def _path_lines(path: PathReport) -> list[str]:
@@ -101,6 +117,10 @@ def render_report(report: EvalReport) -> str:
         "",
         f"Corrida: {report.run_id}",
         *_measurement_lines(report),
+        "",
+        "## Respostas por par",
+        "",
+        *_pair_lines(report),
         "",
         "## Limitações",
         "",

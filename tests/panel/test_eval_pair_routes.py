@@ -100,6 +100,33 @@ def test_judgement_form_requires_choices(evaluation):
         assert answer(panel, path, **{key: ""}).status_code == 422
 
 
+def test_correction_restores_only_the_current_blind_answer(evaluation):
+    panel, rig = evaluation
+    path = f"/avaliacao/{ready(panel, rig)}/par/1"
+    assert answer(panel, path, note="Nota antiga", erro_a_outro="on").status_code == 303
+    changes = {
+        "better": "b",
+        "erro_a_facto_errado": "on",
+        "erro_b_voz_errada": "on",
+        "edit_b": "mais_5",
+        "note": "</textarea><b>Nota atual</b>",
+    }
+    assert answer(panel, path, **changes).status_code == 303
+    html = panel.get(path).text
+    assert "Nota antiga" not in html and "&lt;/textarea&gt;&lt;b&gt;Nota atual" in html
+    assert "<b>Nota atual" not in html and "especializado" not in html and "simples" not in html
+    selected = re.findall(r'<input [^>]*name="([^"]+)"[^>]* checked[^>]*>', html)
+    assert sorted(selected) == [
+        "better",
+        "edit_a",
+        "edit_b",
+        "erro_a_facto_errado",
+        "erro_b_voz_errada",
+    ]
+    for name, value in (("better", "b"), ("edit_a", "0"), ("edit_b", "mais_5")):
+        assert re.search(rf'name="{name}" value="{value}"[^>]* checked', html)
+
+
 def test_reveal_button_blocked_until_last_pair(evaluation):
     panel, rig = evaluation
     run_id = ready(panel, rig)

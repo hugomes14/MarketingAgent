@@ -27,6 +27,7 @@ from marketing_agent.evals.report_types import (
     PERGUNTA_D35,
     DecisionView,
     EvalReport,
+    PairResult,
     PathReport,
     ReviewerAgreement,
 )
@@ -39,6 +40,10 @@ __all__ = ["EvalReport", "LIMITACOES", "OWNER_TO_REVIEWER", "PERGUNTA_D35", "ren
 
 class RevealPending(Exception):
     """Relatorio e decisoes so estao disponiveis depois da revelacao explicita."""
+
+
+class NoComparablePairs(Exception):
+    """Uma corrida sem pares completos so permite diagnosticar falhas e custos."""
 
 
 class RoleDecisionInput(BaseModel):
@@ -157,10 +162,10 @@ class ReportService:
             if run.status != "revealed":
                 raise RevealPending
             pairs = eligible_pairs_in(session, run)
-            eligible = {brief.key for brief, _ in pairs}
-            answers = [
-                a for key, a in current_answers_in(session, run_id).items() if key in eligible
-            ]
+            # A ordem das respostas na base pode mudar a cada correcao. O indice mostrado
+            # ao responsavel continua a ser o dos pares elegiveis no conjunto original.
+            current = current_answers_in(session, run_id)
+            answers = [current[brief.key] for brief, _ in pairs]
             wins = sum(
                 a.better != "empate" and ((a.better == "a") == (a.side_a_path == "especializado"))
                 for a in answers
@@ -192,6 +197,9 @@ class ReportService:
                     DecisionView(d.role, d.decision, d.justificacao, d.decided_by, d.decided_at)
                     for d in decisions
                 ),
+                results=tuple(
+                    PairResult(a.side_a_path, a.better, a.seconds_spent, a.note) for a in answers
+                ),
                 pending_usd=sum((m.pending_usd for m in measurements.values()), Decimal(0)),
                 unknown_usd=sum((m.unknown_usd for m in measurements.values()), Decimal(0)),
                 unsettled_reservations=sum(m.unsettled_reservations for m in measurements.values()),
@@ -212,6 +220,8 @@ class ReportService:
             run = require_run(session, brand_id, run_id, lock=True)
             if run.status != "revealed":
                 raise RevealPending
+            if not eligible_pairs_in(session, run):
+                raise NoComparablePairs
             row = RoleDecision(
                 brand_id=brand_id,
                 run_id=run_id,

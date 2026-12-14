@@ -3,7 +3,7 @@
 {% block content %}
 <h1>Confirmar avaliação</h1>
 <p>{{ estimate.set_name }} v{{ estimate.set_version }} · {{ estimate.packages }} pacotes</p>
-<p>Teto estimado: {{ estimate.upper_bound_usd|usd(2) }} USD</p>
+<p>Teto estimado: {{ estimate.upper_bound_usd }} USD</p>
 <p>Gasto do mês: {{ estimate.month_spent_usd|usd }} USD · Referência mensal: {{ estimate.month_reference_usd|usd(2) }} USD</p>
 <p>A referência mensal informa; não bloqueia a corrida. Os pacotes não entram no lote semanal.</p>
 <p>O teto controla reservas estimadas; o acerto depende dos preços e do consumo efetivos do fornecedor.</p>

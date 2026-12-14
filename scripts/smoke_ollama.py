@@ -182,6 +182,7 @@ class PostOutcome:
     components: tuple[str, ...] = ()
     image_checked: bool | None = None
     timings: tuple[tuple[str, float], ...] = ()
+    violations: tuple[str, ...] = ()
 
 
 @dataclass
@@ -411,6 +412,9 @@ def format_report(report: SmokeReport) -> str:
             f"  {post.slot_key}: {post.lifecycle}, voltas do revisor={post.review_rounds}, "
             f"parecer={post.verdict or '-'}{error}"
         )
+        # Os codigos da rubrica permitem diagnosticar o parecer sem imprimir texto do modelo.
+        if post.verdict is not None:
+            lines.append(f"      violacoes: {', '.join(post.violations) or 'nenhuma'}")
         lines += _image_lines(post)
     lines.append(f"Voltas do revisor (total): {sum(p.review_rounds for p in report.posts)}")
     checked = sum(1 for post in report.posts if post.image_checked)
@@ -758,6 +762,7 @@ def post_outcomes(session_factory: sessionmaker[Session], week: str) -> list[Pos
                     else (),
                     image_checked=revision.review_image_checked if revision and has_image else None,
                     timings=_post_timings(session, post.id),
+                    violations=tuple(revision.review_violations) if revision else (),
                 )
             )
     return outcomes

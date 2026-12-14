@@ -47,7 +47,7 @@ def cmd_eval(args: argparse.Namespace) -> int:
             runs = build_cli_runs(settings, factory)
             estimate = runs.estimate(brand_id, args.set_name)
             print(
-                f"{estimate.packages} pacotes; teto USD {estimate.upper_bound_usd:.2f}; "
+                f"{estimate.packages} pacotes; teto USD {estimate.upper_bound_usd:f}; "
                 f"gasto do mes USD {estimate.month_spent_usd:.2f}; "
                 f"referencia USD {estimate.month_reference_usd:.2f}"
             )

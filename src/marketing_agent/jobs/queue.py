@@ -238,10 +238,11 @@ class JobQueue:
     ) -> list[tuple[str, str | None]]:
         """`running` com lease vencida (qualquer tipo) ou, sem `expired_only`, de tipo recuperavel.
 
-        Os jobs de avaliacao nao tem `post_id` (a segunda coluna vem `None`): nao ha post a
-        bloquear, por isso a ordem posts -> jobs dos jobs de post mantem-se.
+        So os tipos de post podem apontar para uma publicacao. Mesmo que o payload de
+        avaliacao traga `post_id` por erro, nunca bloqueamos nem alteramos esse post.
         """
-        statement = select(Job.id, Job.payload["post_id"].astext).where(Job.status == "running")
+        post_id_expr = case((Job.type.in_(POST_JOB_TYPES), Job.payload["post_id"].astext))
+        statement = select(Job.id, post_id_expr).where(Job.status == "running")
         if expired_only:
             statement = statement.where(Job.locked_until < now)
         else:

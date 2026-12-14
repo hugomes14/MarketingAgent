@@ -150,15 +150,18 @@ class Worker:
         if job.type == EVAL_PACKAGE_JOB and self._eval_handler is not None:
             self._eval_handler.handle(job)
             return "avaliacao"
-        self._pipeline.fail_job(job, "UnknownJobType", retry=False)
+        self._fail_job(job, "UnknownJobType", retry=False)
         return None
 
     def _fail_job(self, job: ClaimedJob, message: str, *, retry: bool) -> None:
         """Falha o job pelo tratador do seu tipo (o de avaliacao fecha tambem o item)."""
-        if job.type == EVAL_PACKAGE_JOB and self._eval_handler is not None:
+        if job.type != EVAL_PACKAGE_JOB:
+            self._pipeline.fail_job(job, message, retry)
+        elif self._eval_handler is not None:
             self._eval_handler.fail_job(job, message, retry)
         else:
-            self._pipeline.fail_job(job, message, retry)
+            # Sem tratador, falha so na fila. O pipeline de posts confiaria no post_id.
+            self._queue.fail(job, message, retry)
 
     def recover(self) -> None:
         """Arranque: devolve a fila os jobs de workers mortos e marca as reservas orfas.

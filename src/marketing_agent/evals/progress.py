@@ -29,6 +29,10 @@ from marketing_agent.jobs.queue import truncate_error
 TERMINAL_ITEM_STATUSES: Final = ("succeeded", "failed")
 # Estados de um job que ja nao vai produzir o item (cancelado, falhado ou esgotado).
 DEAD_JOB_STATUSES: Final = ("failed", "dead", "cancelled")
+# Uma entrega com ids incoerentes e descartada como `succeeded`. Se o item ligado pelo
+# job_id continua aberto, o job tambem ja nao o pode concluir. Um sucesso normal fecha
+# item e job atomicamente e fica de fora da reconciliacao.
+_TERMINAL_JOB_STATUSES: Final = (*DEAD_JOB_STATUSES, "succeeded")
 
 
 def item_triggers(item_id: str) -> PackageTriggers:
@@ -119,7 +123,7 @@ def item_id_of_job(session_factory: sessionmaker[Session], job_id: str) -> str |
 
 
 def close_stalled_item(session_factory: sessionmaker[Session], item_id: str) -> bool:
-    """Falha o item cujo job acabou sem concluir (`failed`, `dead`, `cancelled`).
+    """Falha o item ainda aberto cujo job terminou sem o concluir.
 
     Reconfirma o estado do job com a corrida bloqueada: um job que entretanto voltou a
     `queued` nao fecha o item. Devolve `True` se o item foi fechado agora. Idempotente.
@@ -132,17 +136,20 @@ def close_stalled_item(session_factory: sessionmaker[Session], item_id: str) -> 
         job = session.execute(
             select(Job.status, Job.last_error).where(Job.id == item.job_id)
         ).one_or_none()
-        if locked is None or job is None or job.status not in DEAD_JOB_STATUSES:
+        if locked is None or job is None or job.status not in _TERMINAL_JOB_STATUSES:
             return False
         run, open_item = locked
         # `last_error` do job so leva frases fixas (`describe_error`, recuperacao da fila).
-        detail = f"job {job.status}" + (f": {job.last_error}" if job.last_error else "")
+        if job.status == "succeeded":
+            detail = "job concluido sem resultado para o item associado"
+        else:
+            detail = f"job {job.status}" + (f": {job.last_error}" if job.last_error else "")
         close_item_in(session, run, open_item, failed_outcome(detail))
         return True
 
 
 def reconcile_runs(session_factory: sessionmaker[Session], brand_id: str | None = None) -> int:
-    """Fecha os itens de jobs mortos e as corridas que ja so tem itens terminais.
+    """Fecha itens pendentes de jobs terminados e corridas que ja so tem itens terminais.
 
     Seguro e idempotente: corre no arranque do worker, nas iteracoes ociosas e a pedido.
     Devolve quantos itens fechou.
@@ -154,7 +161,7 @@ def reconcile_runs(session_factory: sessionmaker[Session], brand_id: str | None 
         .where(
             EvalRun.status == "running",
             EvalItem.status.not_in(TERMINAL_ITEM_STATUSES),
-            Job.status.in_(DEAD_JOB_STATUSES),
+            Job.status.in_(_TERMINAL_JOB_STATUSES),
         )
         .order_by(EvalItem.id)
     )

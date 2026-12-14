@@ -92,7 +92,7 @@ def test_polling_single_inflight_and_backoff_on_errors(live_panel, page):
     open_office(live_panel, page)
     expect(page.locator(".avatar")).to_have_count(4)
     page.wait_for_function("() => document.querySelector('#oficina').dataset.ligacao === 'a_ligar'")
-    page.clock.run_for(30000)
+    page.clock.run_for(29999)
     assert len(pending) == 1
     for interval in (10000, 20000, 40000, 60000, 60000):
         count = len(pending)
@@ -176,14 +176,20 @@ def test_json_urls_validated_before_use(live_panel, page, url):
     assert page.locator(".revisao-semanal").get_attribute("href").startswith("/lote/")
 
 
-def test_hung_request_marks_states_unknown_after_30s(live_panel, page):
+def test_hung_request_marks_states_unknown_after_30s_and_recovers(live_panel, page):
     pending = []
-    page.route("**/oficina/estado", lambda route: pending.append(route))
-    open_office(live_panel, page)
+    page.route("**/oficina/estado", lambda route: pending.append(route), times=1)
+    with page.expect_request("**/oficina/estado"):
+        open_office(live_panel, page)
     page.clock.run_for(30000)
     expect(page.locator(".avatar .estado-texto").first).to_have_text("Estado por confirmar")
-    for route in pending:
-        route.fulfill(status=500)
+    expect(page.locator("#oficina")).to_have_attribute("data-falhas", "1")
+    assert len(pending) == 1
+    with page.expect_response("**/oficina/estado") as response:
+        page.clock.run_for(10000)
+    assert response.value.status == 200
+    expect(page.locator(".avatar .estado-texto").first).to_have_text("Sem trabalho")
+    expect(page.locator("#oficina")).to_have_attribute("data-falhas", "0")
 
 
 def test_304_recovery_restores_selected_panel(live_panel, page):

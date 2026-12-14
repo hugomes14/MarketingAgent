@@ -1,3 +1,5 @@
+const LIMITE_PEDIDO_MS = 30000;
+
 /** URLs de dados devem continuar na mesma origem, incluindo normalizacao do browser. */
 export function urlInterna(valor) {
   return typeof valor === 'string' && /^\/(?!\/)/.test(valor) && !/[\\\u0000-\u0020\u007f]/.test(valor) ? valor : null;
@@ -49,6 +51,9 @@ export class EstadoCliente {
     clearTimeout(this.timer);
     this.emCurso = true;
     this.abortador = new AbortController();
+    // O aviso de estado desatualizado nao liberta um fetch pendente. Cancelar tambem
+    // durante a leitura do corpo permite retomar a sondagem sem pedidos simultaneos.
+    const limite = setTimeout(() => this.abortador.abort(), LIMITE_PEDIDO_MS);
     try {
       const response = await fetch(this.url, {cache: 'no-store', credentials: 'same-origin',
         headers: this.etag ? {'If-None-Match': this.etag} : {}, signal: this.abortador.signal});
@@ -72,6 +77,7 @@ export class EstadoCliente {
     } catch (erro) {
       if (this.ativo) this.aoFalhar(++this.falhas);
     } finally {
+      clearTimeout(limite);
       this.emCurso = false;
       if (this.ativo && !document.hidden) {
         const atraso = this.falhas ? Math.min(60000, 10000 * 2 ** (this.falhas - 1)) : this.intervaloMs;

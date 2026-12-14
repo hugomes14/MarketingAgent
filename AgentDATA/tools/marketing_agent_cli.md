@@ -46,9 +46,11 @@ uv run marketing-agent --help
 ## Entradas
 
 `eval run` pede `sim` num TTY; fora de um terminal exige `--yes` (sem ele sai com 2, sem criar
-jobs). O conjunto fica em `EVALS_DIR` e exige perfil, estrategia, kit e referencias validas.
+jobs). Mostra o teto em USD sem arredondar a centimos. O conjunto fica em `EVALS_DIR`
+e exige perfil, estrategia, kit e referencias validas.
 `eval report` sai com 2 antes da revelacao ou para uma corrida de outra marca. O ficheiro leva
-timestamp e conjunto no nome; as limitacoes e a pergunta D35 aparecem sempre. Os minutos de
+timestamp e conjunto no nome. Inclui as notas da avaliacao, as limitacoes e a pergunta D35.
+Verifique se as notas podem ser partilhadas antes de divulgar o relatorio. Os minutos de
 edicao conservam as categorias (0, 1, 2–5, mais de 5), sem inventar medias para intervalos abertos.
 O worker executa os dois percursos; avaliacoes escrevem apenas tabelas de avaliacao, media e
 contabilidade, sem publicacoes semanais. Os custos somam todas as tentativas de cada item.

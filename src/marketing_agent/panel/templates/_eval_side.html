@@ -7,10 +7,12 @@
 <p>{{ package.apelo_a_acao }}</p>
 <p>Texto alternativo: {{ package.alt_text }}</p>
 {% if package.alegacoes %}<h3>Alegações</h3><ul>{% for claim in package.alegacoes %}<li>{{ claim }}</li>{% endfor %}</ul>{% endif %}
+{% set errors = (answer.errors_a if side == 'a' else answer.errors_b) if answer else () %}
+{% set minutes = (answer.edit_a if side == 'a' else answer.edit_b) if answer else none %}
 <fieldset><legend>Erros em {{ side|upper }} (marque os que encontrar)</legend>
-{% for kind, label in error_labels.items() %}<label><input type="checkbox" name="erro_{{ side }}_{{ kind }}">{{ label }}</label>{% endfor %}
+{% for kind, label in error_labels.items() %}<label><input type="checkbox" name="erro_{{ side }}_{{ kind }}"{% if kind in errors %} checked{% endif %}>{{ label }}</label>{% endfor %}
 </fieldset>
 <fieldset><legend>Tempo estimado para editar {{ side|upper }}</legend>
-{% for value, label in edit_labels.items() %}<label><input type="radio" name="edit_{{ side }}" value="{{ value }}" required>{{ label }}</label>{% endfor %}
+{% for value, label in edit_labels.items() %}<label><input type="radio" name="edit_{{ side }}" value="{{ value }}" required{% if minutes == value %} checked{% endif %}>{{ label }}</label>{% endfor %}
 </fieldset>
 </section>

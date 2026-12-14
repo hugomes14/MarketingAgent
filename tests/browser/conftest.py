@@ -8,14 +8,14 @@ from playwright.sync_api import sync_playwright
 from tests.browser.live_server import LiveServer, run_live_server
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="package")
 def playwright_driver():
-    # A API sincrona so admite um driver por processo: os dois browsers partilham-no.
+    # Libertar o driver antes dos testes em tests/e2e, que abrem o seu proprio contexto.
     with sync_playwright() as playwright:
         yield playwright
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="package")
 def browser(playwright_driver):
     instance = playwright_driver.chromium.launch(
         headless=True, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
@@ -24,7 +24,7 @@ def browser(playwright_driver):
     instance.close()
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="package")
 def browser_no_webgl(playwright_driver):
     instance = playwright_driver.chromium.launch(
         headless=True, args=["--disable-webgl", "--disable-3d-apis"]

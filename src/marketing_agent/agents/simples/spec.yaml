@@ -8,7 +8,7 @@
 # e a geracao do fundo (uma imagem, depois de o pacote passar a validacao).
 role: simples
 name: pacote
-version: 1
+version: 2
 loop_type: structured
 prompt_file: prompt.md
 output_schema: PacoteSimples
