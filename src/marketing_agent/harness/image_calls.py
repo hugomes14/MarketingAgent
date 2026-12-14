@@ -311,8 +311,8 @@ class ImageCaller:
     def _settle(
         self, step_id: str, reservation_id: str, request: ImageRequest, result: ImageResult
     ) -> Decimal:
-        """Acerta com o par RESERVADO (nao o devolvido); qualquer falha deixa `unknown_outcome`."""
-        usage = ImageUsage(1, request.size, request.quality)
+        """Acerta com o par reservado e o consumo devolvido. Falhas deixam `unknown_outcome`."""
+        usage = ImageUsage(1, request.size, request.quality, result.tokens)
         failure: str
         try:
             with self.steps.unknown_if_unsettled(step_id, reservation_id):

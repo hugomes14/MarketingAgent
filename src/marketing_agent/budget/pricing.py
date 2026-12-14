@@ -44,6 +44,19 @@ class ImagePrice:
 
 
 @dataclass(frozen=True)
+class ImageTokens:
+    """Texto de entrada e imagem de saida numa geracao sem imagem de referencia."""
+
+    input_tokens: int
+    output_tokens: int
+
+    def __post_init__(self) -> None:
+        for count in (self.input_tokens, self.output_tokens):
+            if not isinstance(count, int) or isinstance(count, bool) or count <= 0:
+                raise ValueError("contagens de tokens de imagem devem ser inteiros positivos")
+
+
+@dataclass(frozen=True)
 class ModelPrice:
     """Preco de um modelo numa versao; o primeiro escalao comeca em 0 tokens."""
 
@@ -56,6 +69,7 @@ class ModelPrice:
     # Precos por imagem (modelos de imagem). Guardados ordenados por (quality, size): a forma
     # canonica torna a comparacao de imutabilidade e a gravacao independentes da ordem do YAML.
     per_image: tuple[ImagePrice, ...] = ()
+    image_token_reserve: ImageTokens | None = None
 
     def __post_init__(self) -> None:
         key = f"{self.provider}/{self.model_id}/{self.price_version}"
@@ -68,6 +82,8 @@ class ModelPrice:
             raise ValueError(f"{key}: precos negativos nao sao permitidos")
         if any(image.usd < 0 for image in self.per_image):
             raise ValueError(f"{key}: precos por imagem negativos nao sao permitidos")
+        if self.per_image and self.image_token_reserve is not None:
+            raise ValueError(f"{key}: per_image e image_token_reserve sao mutuamente exclusivos")
         pares = [(image.quality, image.size) for image in self.per_image]
         if len(set(pares)) != len(pares):
             raise ValueError(f"{key}: par quality/size repetido em per_image")
@@ -104,15 +120,25 @@ class ImageUsage:
     images: int
     size: str
     quality: str
+    tokens: ImageTokens | None = None
 
 
 def compute_image_cost_usd(price: ModelPrice, usage: ImageUsage) -> Decimal:
-    """Custo em USD de `usage.images` imagens; `UnknownPrice` sem linha para (quality, size).
+    """Custo em USD das imagens ou estimativa para reserva se faltarem os tokens.
 
-    Funcao pura: o preco por imagem e fixo para cada par, sem arredondar.
+    A estimativa por tokens so cobre as dimensoes e qualidades da rota de geracao.
+    Os tokens medidos, quando presentes, sao o total da chamada.
     """
     if usage.images < 1:
         raise ValueError("images deve ser pelo menos 1")
+    if (
+        price.image_token_reserve is not None
+        and usage.size == "1024x1536"
+        and usage.quality in ("low", "medium", "high")
+    ):
+        tokens = usage.tokens or price.image_token_reserve
+        cost = compute_cost_usd(price, Usage(tokens.input_tokens, tokens.output_tokens))
+        return cost if usage.tokens is not None else cost * usage.images
     for image in price.per_image:
         if image.quality == usage.quality and image.size == usage.size:
             return image.usd * usage.images
@@ -165,6 +191,17 @@ def _parse_per_image(raw: object, where: str) -> tuple[ImagePrice, ...]:
     return tuple(_parse_image_price(item, where) for item in raw)
 
 
+def _parse_image_reserve(raw: object, where: str) -> ImageTokens | None:
+    if raw is None:
+        return None
+    if not isinstance(raw, dict) or set(raw) != {"input_tokens", "output_tokens"}:
+        raise ValueError(f"{where}: image_token_reserve exige input_tokens e output_tokens")
+    try:
+        return ImageTokens(raw["input_tokens"], raw["output_tokens"])
+    except ValueError as exc:
+        raise ValueError(f"{where}: image_token_reserve: {exc}") from exc
+
+
 def _parse_model(raw: object, path: Path, index: int) -> ModelPrice:
     where = f"{path.name}: entrada {index}"
     if not isinstance(raw, dict):
@@ -189,6 +226,7 @@ def _parse_model(raw: object, path: Path, index: int) -> ModelPrice:
         tuple(_parse_tier(t, where) for t in tiers),
         valid_from=valid_from,
         per_image=_parse_per_image(raw.get("per_image"), where),
+        image_token_reserve=_parse_image_reserve(raw.get("image_token_reserve"), where),
     )
 
 
@@ -243,6 +281,9 @@ def _to_model_price(row: ModelPriceRow) -> ModelPrice:
         _tiers_from_json(row.conditions["tiers"]),
         valid_from=row.valid_from,
         per_image=_per_image_from_json(row.conditions.get("per_image")),
+        image_token_reserve=_parse_image_reserve(
+            row.conditions.get("image_token_reserve"), f"{row.provider}/{row.model_id}"
+        ),
     )
 
 
@@ -273,6 +314,15 @@ def sync_model_prices(session_factory: sessionmaker[Session], prices: Sequence[M
 
 def _to_row(price: ModelPrice, valid_from: datetime) -> ModelPriceRow:
     first = price.tiers[0]
+    conditions: dict[str, object] = {
+        "tiers": _tiers_as_json(price),
+        "per_image": _per_image_as_json(price),
+    }
+    if price.image_token_reserve is not None:
+        conditions["image_token_reserve"] = {
+            "input_tokens": price.image_token_reserve.input_tokens,
+            "output_tokens": price.image_token_reserve.output_tokens,
+        }
     return ModelPriceRow(
         id=new_id(),
         provider=price.provider,
@@ -281,7 +331,7 @@ def _to_row(price: ModelPrice, valid_from: datetime) -> ModelPriceRow:
         valid_from=valid_from,
         input_per_million=first.input_per_million,
         output_per_million=first.output_per_million,
-        conditions={"tiers": _tiers_as_json(price), "per_image": _per_image_as_json(price)},
+        conditions=conditions,
     )
 
 

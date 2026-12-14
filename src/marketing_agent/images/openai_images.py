@@ -24,6 +24,7 @@ from typing import Final, Protocol
 import openai
 from openai.types import ImagesResponse
 
+from marketing_agent.budget.pricing import ImageTokens
 from marketing_agent.images.generation import (
     MAX_IMAGE_BYTES,
     ImageProviderError,
@@ -78,6 +79,45 @@ def _parse_body(raw: _RawImages) -> ImagesResponse:
         pass
     # Fora do `except`: nao reter a excecao de leitura como causa nem contexto.
     raise ImageResponseInvalid("resposta de imagem ilegivel")
+
+
+def _usage_field(source: object, field: str) -> object:
+    # O SDK pode manter detalhes opcionais ainda sem tipo como mapas.
+    return source.get(field) if isinstance(source, Mapping) else getattr(source, field, None)
+
+
+def _count(source: object, field: str) -> int:
+    value = _usage_field(source, field)
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        raise ValueError("contagem de tokens invalida")
+    return value
+
+
+def _image_tokens(body: ImagesResponse) -> ImageTokens | None:
+    """Extrai apenas texto de entrada e imagem de saida, sem estimar dados em falta.
+
+    O acerto por tokens recusa consumo ausente ou incoerente. Para os modelos de preco fixo
+    essa informacao e opcional e nao participa no custo.
+    """
+    usage = getattr(body, "usage", None)
+    inputs = _usage_field(usage, "input_tokens_details")
+    outputs = _usage_field(usage, "output_tokens_details")
+    try:
+        text = _count(inputs, "text_tokens")
+        if _count(inputs, "image_tokens") != 0 or _count(usage, "input_tokens") != text:
+            return None
+        output = _count(usage, "output_tokens")
+        if _count(usage, "total_tokens") != text + output:
+            return None
+        # A API Images pode separar a saida de texto, que nao e faturada como imagem.
+        image = output
+        if outputs is not None:
+            image = _count(outputs, "image_tokens")
+            if image + _count(outputs, "text_tokens") != output:
+                return None
+        return ImageTokens(text, image)
+    except ValueError:
+        return None
 
 
 def _decode_png(b64_json: str | None) -> bytes:
@@ -145,6 +185,7 @@ class OpenAiImageGenerator:
             resolved_model=request.model_id,
             size=body.size or request.size,
             quality=body.quality or request.quality,
+            tokens=_image_tokens(body),
         )
 
     def _call_sdk(self, request: ImageRequest) -> _RawImages:

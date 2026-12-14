@@ -1,5 +1,5 @@
-# Precos em USD: por milhao de tokens (`tiers`) e, nos modelos de imagem, por imagem
-# (`per_image`, por qualidade e tamanho). Valores monetarios SEMPRE como texto (aspas):
+# Precos em USD: por milhao de tokens (`tiers`) ou por imagem (`per_image`, por qualidade
+# e tamanho). Valores monetarios SEMPRE como texto (aspas):
 # o carregador recusa numeros para evitar float. Uma price_version e imutavel: para
 # mudar um preco, acrescentar uma entrada nova com outra price_version.
 # Fonte: plano mestre secao 8.2, consultada em 2026-11-05.
@@ -33,6 +33,19 @@ models:
     valid_from: "2026-11-05T00:00:00+00:00"
     tiers:
       - {min_prompt_tokens: 0, input_per_million: "0.75", output_per_million: "4.50"}
+  # OpenAI Images API, geracao a partir de texto sem imagem de entrada e sem cache.
+  # Tarifas por milhao de tokens de texto (entrada) e imagem (saida), vistas em 2026-12-14:
+  # https://developers.openai.com/api/docs/models/gpt-image-2.5-flare
+  # https://developers.openai.com/api/docs/guides/image-generation
+  - provider: openai
+    model_id: gpt-image-2.5-flare
+    price_version: "2026-12-14"
+    valid_from: "2026-12-14T00:00:00+00:00"
+    tiers:
+      - {min_prompt_tokens: 0, input_per_million: "5", output_per_million: "30"}
+    # Estimativa local conservadora para 1024x1536 (0.460240 USD), sem garantia de teto.
+    # O acerto exige os tokens reais de usage.
+    image_token_reserve: {input_tokens: 2048, output_tokens: 15000}
   - provider: fake
     model_id: fake-1
     price_version: "2026-11-05"

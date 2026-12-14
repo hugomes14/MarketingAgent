@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from threading import Lock
 from typing import Final, Literal, Protocol
 
+from marketing_agent.budget.pricing import ImageTokens
 from marketing_agent.images.layouts import gradient_background
 
 ImageSize = Literal["1024x1536"]
@@ -36,6 +37,7 @@ class ImageResult:
     resolved_model: str
     size: str
     quality: str
+    tokens: ImageTokens | None = None
 
 
 class ImageRefused(Exception):

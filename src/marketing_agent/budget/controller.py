@@ -54,7 +54,7 @@ class ReservationRequest:
 
 @dataclass(frozen=True)
 class ImageReservationRequest:
-    """Pedido de reserva de uma imagem; o preco e fixo por (quality, size)."""
+    """Pedido de reserva de uma imagem pelo preco fixo ou estimativa por tokens."""
 
     brand_id: str
     role: str
@@ -178,9 +178,8 @@ class BudgetController:
     ) -> Reservation:
         """Reserva o preco da imagem; mesmo bloqueio e mesma soma comprometida que `reserve`.
 
-        O preco por imagem e fixo para cada (quality, size), logo a retencao e igual ao custo
-        esperado. `UnknownPrice` (par sem preco) sai antes de abrir a transacao: nada e gravado.
-        Um fornecedor que cobre de outra forma resolve-se no acerto, que grava o valor da tabela.
+        Retem o preco fixo ou a estimativa por tokens da versao usada. `UnknownPrice` (par sem
+        preco) sai antes de abrir a transacao: nada e gravado.
         """
         price = self._price_book.get(request.provider, request.model_id)
         usage = ImageUsage(1, request.size, request.quality)
@@ -204,7 +203,7 @@ class BudgetController:
     def settle_image(
         self, reservation_id: str, usage: ImageUsage, provider_request_id: str | None
     ) -> Decimal:
-        """Lanca o preco da tabela para a imagem gerada e fecha a reserva; idempotente.
+        """Lanca o custo da imagem gerada e fecha a reserva; idempotente.
 
         `usage` tem de corresponder ao reservado (1 imagem, mesmo quality/size): a reserva nao
         guarda quality/size, por isso compara-se o valor retido com o preco do par usado; uma
@@ -214,8 +213,8 @@ class BudgetController:
         """
 
         def measure(row: CostReservation, price: ModelPrice) -> _Measured:
-            cost = compute_image_cost_usd(price, usage)
-            reserved = _money(cost, ROUND_CEILING)
+            estimate = ImageUsage(1, usage.size, usage.quality)
+            reserved = _money(compute_image_cost_usd(price, estimate), ROUND_CEILING)
             if usage.images != 1 or reserved != row.reserved_usd:
                 raise ValueError("o uso da imagem difere da reserva (quantidade, quality ou size)")
             units: dict[str, int | str] = {
@@ -223,7 +222,14 @@ class BudgetController:
                 "size": usage.size,
                 "quality": usage.quality,
             }
-            return _Measured(_money(cost, ROUND_HALF_UP), 0, 0, None, units)
+            inputs = outputs = 0
+            if price.image_token_reserve is not None:
+                if usage.tokens is None:
+                    raise ValueError("falta consumo valido para o acerto de imagem por tokens")
+                inputs, outputs = usage.tokens.input_tokens, usage.tokens.output_tokens
+            # A estimativa nao e um teto de faturacao. Lancar sempre o consumo completo.
+            cost = compute_image_cost_usd(price, usage)
+            return _Measured(_money(cost, ROUND_HALF_UP), inputs, outputs, None, units)
 
         def reserved_version(row: CostReservation) -> ModelPrice:
             return self._price_book.get_version(row.provider, row.model_id, row.price_version)
