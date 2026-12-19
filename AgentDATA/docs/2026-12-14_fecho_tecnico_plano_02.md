@@ -1,4 +1,4 @@
-# Integração e validação local do Plano 2
+# Validação local de 14 de dezembro de 2026 — referência anterior à v3
 
 Em 14 de dezembro de 2026, a branch `agent/2026-12-14_plano02` integrou o
 trabalho de `92a0903` na base `fd8c415`. O commit de integração é `eae2681`.
@@ -24,13 +24,13 @@ PostgreSQL 17.6 numa base descartável em loopback e Chromium com WebGL por soft
 | Análise estática | `ruff check .`, `ruff format --check .` e `mypy src scripts` passaram. O mypy analisou 162 ficheiros. |
 | Distribuição | `uv build --offline` produziu o wheel e o arquivo fonte. Confirmaram-se no wheel os módulos Three.js, a fonte, o formulário de avaliação e o prompt do percurso simples. A CLI respondeu a `--help`. |
 
-A aceitação com dados reais permanece na instalação da marca. A validação local
-dos custos de imagem utilizou respostas simuladas do SDK.
+Os custos de imagem foram validados com respostas simuladas do SDK. Os resultados
+desta página dizem respeito à revisão indicada e não certificam a migração.
 
-## Aceitação na instalação da marca
+## Protocolo de avaliação humana
 
-O responsável confirmou que os dados reais estão noutra máquina. Os seguintes
-passos usam a instalação dessa marca e complementam a validação local.
+Usar uma cópia isolada no PC para os ensaios. A primeira semana real fica reservada
+para o Raspberry Pi, conforme o [plano de execução](2026-12-19T10-06-57+00-00_plano_execucao_v3.md).
 
 1. Abrir a oficina com a estratégia e o kit aprovados. Gerar uma semana,
    rever texto e imagem, trocar uma foto, carregar outra à mão e aprovar a

@@ -1,19 +1,18 @@
 # Marketing AI Manager
 
-Agente de marketing para uso interno que planeia, executa e audita trabalho de marketing com
-orçamento controlado. O **núcleo** (Plano 01): o Diretor conduz uma entrevista de descoberta,
-gera o perfil da marca, propõe um diagnóstico e uma estratégia, e cada decisão fica à espera da
-aprovação explícita do responsável no painel web. O **plano semanal de texto** (Plano 02a): uma
-base de conhecimento, um plano semanal proposto pelo Diretor, a geração do texto de cada
-publicação em segundo plano (Copywriter e Revisor, num processo `worker`) e uma sessão semanal
-de revisão no painel (aprovar, editar, pedir alterações, rejeitar), com feedback que volta aos
-prompts seguintes. O worker já compõe imagens e o lote mostra o pacote texto e imagem.
-Ainda **não publica** nada.
+Aplicação interna para planear e rever conteúdos de uma marca. O Diretor conduz a
+entrevista e propõe o perfil, o diagnóstico, a estratégia e o plano semanal. O responsável
+aprova cada etapa no painel. Ao aprovar o plano, coloca os trabalhos na fila. O worker
+coordena Copywriter, Designer e Revisor para produzir texto e imagem. O lote permite
+editar, pedir alterações, aprovar ou rejeitar cada revisão.
 
-Princípios: o texto do utilizador é dado, nunca instrução; só o código decide estados de
-artefactos; todo o custo de LLM passa por um registo único (reserva, acerto e auditoria); o
-orçamento mensal é uma referência que informa e não bloqueia; os segredos vivem em ficheiros e
-nunca em logs, mensagens de erro ou no `.env`.
+**A versão atual termina na aprovação interna.** A oficina apresenta os quatro papéis
+ativos. A comparação cega permite avaliar o percurso especializado e o simples em separado.
+A publicação nas plataformas da Meta está prevista para a v3.
+
+O sistema trata o texto do utilizador como dados. O código decide as mudanças de estado
+e regista as reservas e os custos das chamadas. O orçamento mensal é informativo.
+Guardar segredos em ficheiros privados e manter os valores fora do `.env` e dos logs.
 
 ## Planeamento em vigor
 
@@ -21,8 +20,8 @@ O [plano mestre v3](AgentDATA/docs/2026-12-19T10-03-07+00-00_plano_mestre_v3.md)
 define o próximo piloto e o [plano de execução](AgentDATA/docs/2026-12-19T10-06-57+00-00_plano_execucao_v3.md)
 organiza a migração para LangGraph, LangChain, RAG com embeddings locais e MCP para a Meta.
 Os ensaios decorrem no PC com contas de teste. A primeira semana real fica reservada
-para o Raspberry Pi. Os planos anteriores ficam como histórico. As instruções de instalação
-abaixo descrevem a versão atual.
+para o Raspberry Pi. O [índice de documentos](AgentDATA/docs/README.md) explica como
+consultar o histórico. As instruções de instalação abaixo descrevem a versão atual.
 
 ## Requisitos
 
@@ -36,15 +35,16 @@ abaixo descrevem a versão atual.
 
 | Caminho | Conteúdo |
 | --- | --- |
-| `src/marketing_agent/` | Código: `config`, `secrets`, `clock`, `db`, `budget`, `llm`, `harness`, `artifacts`, `interview`, `strategy`, `kb`, `planning`, `jobs` (fila e worker), `content` (pipeline Copywriter e Revisor), `feedback`, `agents/{diretor,copywriter,revisor,designer}`, `panel`, `cli` |
+| [`src/marketing_agent/`](src/marketing_agent/) | Entrevista, estratégia, conhecimento, planeamento, conteúdo, imagens, avaliações, oficina, fila, modelos, orçamento e CLI |
+| [`evals/`](evals/) | Conjuntos de exemplos para a comparação cega |
 | `src/marketing_agent/panel/` | Painel FastAPI (autenticação por proxy, CSRF, páginas) e a fábrica `panel.main` |
 | `migrations/`, `alembic.ini` | Migrações da base (Alembic) |
 | `config/` | Preços dos modelos (`model_prices.yaml` e `model_prices.local.yaml`) e as personagens da oficina (`oficina.yaml`) |
 | `compose.test.yaml`, `compose.dev.yaml` | Postgres de teste (efémero) e de desenvolvimento (persistente) |
 | `.env.example`, `.env.local.example` | Modelos de configuração (valores fictícios) |
-| `scripts/smoke_ollama.py` | Teste de fumo do texto semanal contra o Ollama (base descartável; ver "Teste de fumo") |
+| [`scripts/smoke_ollama.py`](scripts/smoke_ollama.py) | Ensaio semanal com texto e imagem ou comparação de dois percursos em base descartável |
 | `tests/` | Testes unitários, do painel e ponta a ponta (`tests/e2e/`) |
-| `AGENTS.md`, `AgentDATA/` | Regras de trabalho do agente de código, procedimentos, conhecimento e contexto |
+| [`AGENTS.md`](AGENTS.md), [`AgentDATA/`](AgentDATA/README.md) | Regras de trabalho, planeamento, provas e conhecimento técnico |
 
 ## Instalação
 
@@ -87,12 +87,11 @@ Tudo corre em `127.0.0.1`. Execute a partir da raiz do repositório.
    imagem final (uma imagem consome cerca de 1900 tokens de contexto): use
    `OLLAMA_CONTEXT_LENGTH` de 8192 ou mais.
 
-   **Contexto do Ollama**: o contexto por omissão é de 4096 tokens e o Ollama **trunca em
-   silêncio** os prompts mais longos (perfil, base, exemplos e brief juntos podem ultrapassá-lo).
-   O adaptador usa o endpoint compatível com a OpenAI, onde não é possível definir `num_ctx` por
-   pedido; defina-o no servidor, por exemplo `OLLAMA_CONTEXT_LENGTH=8192 ollama serve`, ou num
-   `Modelfile` com `PARAMETER num_ctx 8192` (`ollama create`). Do lado do painel, cada campo dos
-   exemplos de feedback entra no prompt do Copywriter com no máximo 1500 caracteres
+   **Contexto do Ollama.** Confirmar no servidor o contexto efetivo. Um pedido com perfil,
+   base, exemplos e brief pode ultrapassá-lo. O adaptador atual não define `num_ctx` por
+   pedido. Configure o servidor ou um `Modelfile` com `PARAMETER num_ctx 8192`.
+   No painel, cada campo dos exemplos de feedback entra no prompt do Copywriter
+   com no máximo 1500 caracteres
    (`…[truncado]`); o que está guardado não muda.
 
 5. **Migrações, preços e marca**:
@@ -112,9 +111,9 @@ Tudo corre em `127.0.0.1`. Execute a partir da raiz do repositório.
    uv run marketing-agent serve
    ```
 
-7. **Worker** (outro terminal; é o terceiro processo, a par do painel e do Ollama): gera o texto
-   das publicações do plano aprovado, um trabalho de cada vez. Sem ele o plano aprova-se, mas
-   nenhuma publicação sai de "por gerar".
+7. **Worker** (noutro terminal). Gera os pacotes de texto e imagem, processa revisões de
+   imagens e executa as comparações, um trabalho de cada vez. Sem ele, as publicações
+   do plano aprovado ficam «por gerar».
 
    ```bash
    uv run marketing-agent worker
@@ -138,10 +137,9 @@ Tudo corre em `127.0.0.1`. Execute a partir da raiz do repositório.
    lease. Depois disso o worker sai com código 2 e a mensagem fixa «a ligacao que guarda o lock
    do worker perdeu-se...».
 
-   Duas restrições de implantação: (1) **pare qualquer worker antigo** (anterior a esta
-   versão, que não toma o lock) antes de arrancar o novo; (2) o `DATABASE_URL` do worker tem de
-   ser uma ligação **direta ou em modo de sessão** — não use o modo de transação do pgbouncer
-   (nem equivalente), porque o lock é de sessão e seria libertado ou partilhado entre clientes.
+   Pare qualquer worker antigo sem lock antes de arrancar o novo. O `DATABASE_URL` do
+   worker exige uma ligação **direta ou em modo de sessão** para conservar o lock.
+   O modo de transação do PgBouncer é incompatível com este requisito.
 
 8. **Proxy de desenvolvimento** (noutro terminal), que faz o papel do `tailscale serve`:
 
@@ -154,14 +152,13 @@ Tudo corre em `127.0.0.1`. Execute a partir da raiz do repositório.
 
 9. Abra <http://127.0.0.1:8001>. O login `dono@local` tem de estar em `PANEL_ALLOWED_LOGINS`.
 
-A primeira pergunta e cada resposta chamam o modelo local, por isso podem demorar (a geração de
-um texto, com Copywriter e Revisor, pode levar vários minutos por publicação num CPU). Se o
-processo morrer a meio de uma chamada, a reserva fica `unknown_outcome` (conta no orçamento como
-desfecho desconhecido) e a mesma chave de formulário nunca repete a chamada.
+A primeira pergunta e cada resposta chamam o modelo local. A geração de um pacote
+pode demorar vários minutos. Se o processo morrer durante uma chamada, a recuperação
+marca a reserva antiga como `unknown_outcome` e mantém o montante comprometido.
 
 ## A oficina (página inicial)
 
-`/` abre a **oficina** da equipa (Plano 02d): uma coluna com os quatro agentes (Diretor,
+`/` abre a **oficina** da equipa. A coluna lateral mostra os quatro agentes (Diretor,
 Copywriter, Designer e Revisor), o estado de cada um (a trabalhar, erro por resolver, sem sinal,
 à espera de si, sem trabalho), as pendências e as entregas recentes, mais o botão da **revisão
 semanal** que leva ao lote com as publicações por rever. É só leitura: não há ações novas, nem
@@ -171,7 +168,7 @@ O estado vem de `GET /oficina/estado` (JSON com `ETag`, `no-store`), sondado a c
 browser, que faz pausa quando o separador está oculto. Se um pedido ficar bloqueado durante
 30 segundos, o browser cancela-o e volta a tentar com intervalos crescentes até um minuto.
 
-- **`/resumo`** tem o que antes era a página inicial: orçamento do mês, decisões pendentes,
+- **`/resumo`** mostra o orçamento do mês, decisões pendentes,
   versões ativas (perfil, diagnóstico, estratégia, kit), plano semanal, "Rever publicações" e as
   entrevistas (`/resumo#entrevistas`, também ligada a partir do Diretor em "Entrevistas (a
   pedido)"). A navegação tem "Oficina" e "Resumo".
@@ -186,7 +183,7 @@ browser, que faz pausa quando o separador está oculto. Se um pedido ficar bloqu
   JavaScript (cada avatar é uma ligação `/?papel=...`). A 3D ajusta a qualidade ao
   desempenho do dispositivo e avisa quando fica lenta, com a opção de mudar para 2D.
 - **Medição**: `/?medir=1` mostra o quadro de medição (FPS, memória, primeiro frame,
-  qualidade) usado no marco M5; sem este parâmetro o quadro nunca é carregado.
+  qualidade). Sem este parâmetro o quadro não é carregado.
 - **Three.js** está versionado em `src/marketing_agent/panel/static/vendor/three/`
   (0.186.1, MIT, sem Node nem build, servido da mesma origem sob a CSP do painel): o pacote npm
   foi verificado pelo SHA-512 publicado antes de ser lido e só os imports nus foram reescritos
@@ -194,7 +191,7 @@ browser, que faz pausa quando o separador está oculto. Se um pedido ficar bloqu
   `scripts/vendor_three.py --help`. A cena e os módulos ES próprios estão em
   `static/oficina/` (README com a origem MIT e as alterações).
 
-## Sessão semanal de texto (do plano à aprovação)
+## Sessão semanal de revisão
 
 Percurso no painel, depois de ter o perfil, o diagnóstico e a estratégia aprovados:
 
@@ -216,9 +213,9 @@ Percurso no painel, depois de ter o perfil, o diagnóstico e a estratégia aprov
    que saem. Cancelar publicações **aprovadas ou por rever** exige marcar a caixa de confirmação
    (`confirm_cancel`); sem ela o servidor responde 409 e não grava nada. A verificação repete-se
    na própria transação da aprovação, por isso a previsão nunca autoriza nada por si.
-3. **O worker gera o texto** de cada publicação: Copywriter, validação em código (limite do
-   canal, preços, alegações ligadas à base) e Revisor, com no máximo 2 voltas de correção.
-   No fim a publicação fica "por rever" (`in_review`).
+3. **O worker gera texto e imagem.** O Copywriter produz o texto, os validadores verificam
+   limites e referências factuais, o Designer compõe a imagem e o Revisor avalia o conjunto.
+   Há até duas voltas de correção. Os pacotes concluídos ficam «por rever» (`in_review`).
 4. **`/lote/{semana}`** (`/lote` leva à semana com publicações por rever): um cartão por
    publicação, com o texto, as alegações e a origem na base, o parecer do Revisor e as voltas.
    Mostra também a imagem final, o layout, os componentes e a sua proveniência, o selo
@@ -297,18 +294,8 @@ alterado.
   nome da classe do erro, nunca texto do modelo) ficou em `last_error` na publicação, que
   continua "em geração" sem polling. Use **«Gerar de novo»** no cartão para repetir só essa
   publicação (também aparece numa publicação "por gerar" cujo trabalho se perdeu); se já existe
-  texto, pode-se editá-lo. Reaprovar o plano da semana também regenera as publicações iguais sem
-  trabalho ativo, mas passa pela previsão acima.
-
-### Fila, worker e leases
-
-Os trabalhos `generate_post` e `review_post` usam uma **lease de 6360 s (106 min)**,
-calculada a partir dos specs e dos timeouts máximos de texto e imagem. Se o worker morrer,
-o trabalho regressa à fila no arranque seguinte do worker (que é o único: lock de sessão
-do Postgres por base de dados) ou, no pior caso de um segundo worker sem lock, só depois de
-vencer a lease. O painel nunca reclama trabalhos nem toma o lock.
-O painel e o worker marcam como `unknown_outcome` reservas abertas há mais de 480 s
-(`worker_stale_after()`), sem repetir chamadas cujo resultado é desconhecido.
+  texto, pode-se editá-lo. Aprovar um novo plano para a mesma semana também pode regenerar
+  publicações sem trabalho ativo, segundo a previsão acima.
 
 ## Comandos
 
@@ -318,16 +305,17 @@ O painel e o worker marcam como `unknown_outcome` reservas abertas há mais de 4
 | `sync-prices [--file CAMINHO ...]` | Sincroniza os preços dos modelos (por omissão `MODEL_PRICES_PATH`) |
 | `recover-reservations [--older-than-minutes N]` | Marca como `unknown_outcome` as reservas abertas há mais de N minutos; N tem um mínimo seguro (`worker_stale_after`: 8 min com `LLM_TIME_MULTIPLIER=1`, 35 min com 5, 70 com 10; valores abaixo são recusados) e, omitido, usa esse mínimo |
 | `migrate` | Aplica as migrações (`upgrade head`) na base de `DATABASE_URL` |
-| `serve [--host 127.0.0.1] [--port 8000]` | Serve o painel com o uvicorn (recusa `FORWARDED_ALLOW_IPS` e hosts fora do loopback) |
-| `worker` | Processa a fila de geração de publicações (pacote texto e imagem: Copywriter, Designer e Revisor com visão) até `SIGINT`/`SIGTERM`; exige as rotas `copywriter`, `designer` e `revisor` e recusa o fornecedor `fake` |
+| `serve [--host HOST] [--port PORT] [--allow-non-loopback]` | Escuta em `127.0.0.1:8000` por omissão. Um endereço fora do loopback exige a opção explícita e um proxy confiável. Recusa `FORWARDED_ALLOW_IPS` |
+| `worker` | Processa os trabalhos de texto e imagem, revisão e comparação. Exige rotas `copywriter`, `designer` e `revisor` e recusa o fornecedor `fake` |
+| `eval run --set NOME [--yes]` | Estima o custo e pede confirmação antes de enfileirar uma comparação |
+| `eval report RUN_ID` | Exporta um relatório revelado para `AgentDATA/docs/` |
 | `dev-proxy --login LOGIN [--name NOME] [--listen 127.0.0.1:8001] [--upstream 127.0.0.1:8000]` | Só desenvolvimento: proxy local que injeta a identidade |
 
-Códigos de saída: `0` sucesso (também no `worker` parado por sinal), `2` erro de uso ou de
-configuração (uma linha em stderr), `1` erro inesperado. O arranque do painel marca como `unknown_outcome` as reservas abertas há mais
-do que o maior `max_duration_s` de todos os specs mais o timeout de uma chamada de imagem (480 s). Equivalente direto ao `serve`:
-`uvicorn --factory marketing_agent.panel.main:create_app_from_env --no-proxy-headers`.
+O código de saída é `0` em caso de sucesso, `2` para erros de uso ou configuração e `1`
+para erros inesperados. Ver o [registo da CLI](AgentDATA/tools/marketing_agent_cli.md)
+para efeitos na base, reservas e recuperação de trabalhos.
 
-## Comparação cega (Plano 2C)
+## Comparação cega
 
 O painel, em **Resumo → Comparação cega de pacotes**, permite estimar e iniciar uma corrida.
 Cada brief gera dois pacotes na fila, com prioridade inferior às publicações semanais. Os
@@ -369,14 +357,10 @@ essa alteração do pipeline depois da avaliação humana.
 Para testar os dois percursos com Ollama, sem julgamento automático e numa base descartável:
 
 ```bash
-uv run python scripts/smoke_ollama.py --eval-only --time-multiplier 5 \
-  --model marketing-qwen2.5-14b:8k --reviewer-model marketing-qwen2.5vl-7b:8k \
-  --ollama-url http://<IP-do-host-WSL>:11434 \
-  --server-url postgresql+psycopg://marketing_agent:marketing_agent@127.0.0.1:5543/postgres
+uv run python scripts/smoke_ollama.py --eval-only --time-multiplier 5
 ```
 
-As variantes têm de existir no anfitrião. Os fundos deste fumo são simulados, sem API paga.
-O teste Chromium da avaliação corre com `uv run pytest tests/e2e/test_eval_browser.py -m browser`.
+Os fundos deste ensaio são simulados. A avaliação humana dos pares é feita no painel.
 
 ## Configuração
 
@@ -389,7 +373,7 @@ corre sempre o Designer, por isso a rota `designer`, com `text` e `json_schema`,
 usar um modelo diferente do Copywriter e a rota `revisor` tem de declarar `image_input` (o papel
 exige-o mesmo nas publicações só de texto). O arranque do `worker` recusa rotas sem as
 capacidades do spec ou sem preço (corra `marketing-agent sync-prices`; para o Ollama use
-`--file config/model_prices.local.yaml`). A comparação cega (Plano 2C) usa um papel adicional (`simples`) (percurso de uma só chamada): não é
+`--file config/model_prices.local.yaml`). A comparação cega usa um papel adicional (`simples`) (percurso de uma só chamada): não é
 exigido no arranque do `worker` e, sem rota própria em `ROLE_ROUTES`, usa a rota do `copywriter`
 (que tem de ter `text` e `json_schema`); uma rota `simples` explícita tem prioridade.
 `PLAN_MAX_POSTS_PER_WEEK` (5) e
@@ -431,17 +415,16 @@ docker compose -f compose.test.yaml up -d
 export TEST_DATABASE_URL=postgresql+psycopg://marketing_agent:marketing_agent@127.0.0.1:5433/marketing_agent_test
 ```
 
-Os testes partilham a mesma base: nunca corra dois processos `pytest` ao mesmo tempo. Exporte
-`TEST_DATABASE_URL` na shell, nunca no `.env`.
+As [fixtures](tests/conftest.py) recriam o esquema `public` da base de teste. Use uma
+base descartável exclusiva e execute apenas um processo `pytest` de cada vez sobre ela.
+Exporte `TEST_DATABASE_URL` na shell, fora do `.env`.
 
 ```bash
-uv run ruff check . && uv run ruff format --check . && uv run mypy src && uv run pytest
+uv run ruff check . && uv run ruff format --check . && uv run mypy src scripts && uv run pytest
 ```
 
-`tests/e2e/` cobre o percurso completo pelo painel (entrevista até estratégia ativa), a
-referência mensal, a recuperação após uma morte do processo e o **fluxo semanal de texto**
-(`test_weekly_text_flow.py`: plano, worker, lote, aprovar, editar com feedback e pedir alterações,
-com um LLM falso).
+Os [testes ponta a ponta](tests/e2e/) cobrem o percurso do Diretor, os lotes de texto
+e imagem, a comparação cega e a recuperação de falhas com modelos simulados.
 
 ### Modelos locais lentos
 
@@ -463,20 +446,9 @@ pedidos em curso (entrevista e propostas) caducam após 363 s / 483 s com 1 e 12
 cedo). O perfil do `.env.local.example` usa 5; a configuração geral
 continua com 1. Reinicie painel e worker em conjunto depois de alterar este valor.
 
-O fumo não lê o `.env`; use `--time-multiplier 5` explicitamente. Na instalação investigada
-foram criadas variantes locais `marketing-qwen2.5-14b:8k` e `marketing-qwen2.5vl-7b:8k` com
-`num_ctx=8192`, reutilizando os modelos originais. Para repetir com essas variantes:
-
-```bash
-uv run python scripts/smoke_ollama.py --posts 3 --time-multiplier 5 \
-  --model marketing-qwen2.5-14b:8k --reviewer-model marketing-qwen2.5vl-7b:8k \
-  --ollama-url http://<IP-do-host-WSL>:11434 \
-  --server-url postgresql+psycopg://marketing_agent:marketing_agent@127.0.0.1:5543/postgres
-```
-
-Os nomes só existem onde as variantes foram criadas. Para as usar no painel/worker, altere
-as rotas e registe preços locais zero com os nomes correspondentes antes de arrancar; o fumo
-regista preços zero automaticamente para os modelos locais selecionados.
+O teste de fumo não lê o `.env`. Use `--time-multiplier 5` para testar o perfil local
+e `--model` e `--reviewer-model` para selecionar variantes instaladas. Para as usar no
+painel e no worker, configure as rotas e sincronize preços para os nomes escolhidos.
 
 ### Testes no Chromium
 
@@ -487,7 +459,7 @@ separadamente, sem outro pytest em paralelo e com a mesma `TEST_DATABASE_URL` da
 
 ```bash
 uv run pytest tests/browser -m e2e_browser -q -p no:randomly   # oficina e painel (Chromium)
-uv run pytest tests/e2e/test_batch_browser.py -m browser -q    # lote
+uv run pytest tests/e2e -m browser -q                           # lote e comparação cega
 ```
 
 Os testes abrem o painel em loopback, com modelos falsos e identidade sintética, e usam o
@@ -522,22 +494,18 @@ o Linux. O endereço do anfitrião (`<IP-do-host-WSL>` abaixo) varia entre insta
 reinício do WSL; confirme-o antes de usar. Consulte a rota com `ip route show default` e verifique o serviço:
 
 ```bash
-curl --noproxy '*' http://<IP-do-host-WSL>:11434/api/version
-curl --noproxy '*' http://<IP-do-host-WSL>:11434/api/tags
+curl --noproxy '*' "http://<IP-do-host-WSL>:11434/api/version"
+curl --noproxy '*' "http://<IP-do-host-WSL>:11434/api/tags"
 ```
 
 No `.env`, ajuste `OPENAI_BASE_URL=http://<IP-do-host-WSL>:11434/v1`. O teste de fumo não lê o
-`.env`: passe o endereço sem `/v1` explicitamente. Para a base isolada desta instalação:
+`.env`. Passe o endereço sem `/v1` e confirme que os dois modelos aparecem em `/api/tags`.
+O exemplo usa a base descartável do servidor de testes na porta 5433.
 
 ```bash
-uv run python scripts/smoke_ollama.py --posts 3 \
-  --ollama-url http://<IP-do-host-WSL>:11434 \
-  --server-url postgresql+psycopg://marketing_agent:marketing_agent@127.0.0.1:5543/postgres
+uv run python scripts/smoke_ollama.py --posts 3 --time-multiplier 5 \
+  --ollama-url "http://<IP-do-host-WSL>:11434"
 ```
-
-Antes de executar, ambos os modelos devem constar de `/api/tags`; uma descarga parcial ainda
-não os torna disponíveis. A checklist de fecho está em
-[`AgentDATA/docs/2026-11-11_checklist_fecho_plano02b.md`](AgentDATA/docs/2026-11-11_checklist_fecho_plano02b.md).
 
 ## Segurança
 
@@ -563,19 +531,16 @@ As regras de trabalho do agente de código estão em [`AGENTS.md`](AGENTS.md); p
 conhecimento, contexto e registos ficam em [`AgentDATA/`](AgentDATA/). Detalhes operacionais:
 `AgentDATA/procedures/standard-workflow.md` (planear, executar, validar, commitar).
 
-## O que ainda não está feito
+## Validação pendente e limitações atuais
 
-- Fecho operacional do Plano 02b (tarefa 16), avaliação humana e decisões da comparação
-  (02c), publicação e revisão mensal. A triagem de mensagens fica para depois do piloto. A oficina (02d) está
-  implementada e validada automaticamente; faltam a revisão final do ramo e as verificações
-  manuais M1 a M6 (ver `AgentDATA/context/2026-11-13_plano02d_oficina_estado.md`).
-  O lote já mostra a imagem, permite trocar a fotografia e carregar uma imagem à mão;
-  editar o texto preserva a imagem. Faltam as verificações manuais dos marcos. O acerto
-  dos fundos pagos por tokens tem testes com respostas simuladas do fornecedor.
-- O percurso de imagem no lote foi exercitado no Chromium com modelos falsos (troca, upload,
-  edição e aprovação). A semana completa com modelos reais e a entrevista no browser continuam
-  por validar.
-- Limitações conhecidas do plano semanal de texto:
+- O [registo de validação local](AgentDATA/docs/2026-12-14_fecho_tecnico_plano_02.md)
+  distingue os testes automatizados da avaliação com dados da marca. A entrevista e a
+  semana completa no navegador com modelos reais continuam por validar. Os testes de
+  custos de imagem usam respostas simuladas.
+- Falta medir a [oficina em dispositivos reais](AgentDATA/Knowledge/2026-11-14T11-40-00+00-00_oficina_medidas_desempenho.md)
+  e verificar a [identidade do painel](AgentDATA/docs/2026-11-06T14-26-00+00-00_checklist_prova_autenticacao_painel.md)
+  na instalação de destino.
+- Limitações conhecidas do fluxo semanal
   - se uma edição for recusada com 422 (por exemplo, hashtags a mais), o texto escrito perde-se
     (a página de erro é genérica); o botão Voltar do browser recupera-o;
   - o painel deixa propor semanas ISO já passadas (gasta orçamento; decisão de produto por
@@ -594,5 +559,3 @@ conhecimento, contexto e registos ficam em [`AgentDATA/`](AgentDATA/). Detalhes 
   - o limite do Instagram conta a legenda mais as hashtags, mas a validação verifica-os em
     separado: um texto pode passar a validação e ficar acima do total;
   - as datas (semana ISO, hoje, validade do feedback) calculam-se em UTC, não na hora de Lisboa.
-- Prova real da autenticação com o Tailscale: ver
-  `AgentDATA/docs/2026-11-06T14-26-00+00-00_checklist_prova_autenticacao_painel.md`.

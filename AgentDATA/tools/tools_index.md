@@ -1,12 +1,12 @@
-# Indice de CLI tools
+# Ferramentas do repositório
 
-Liste aqui as CLI tools esperadas, disponiveis ou desejadas pelo projeto.
+Os comandos abaixo estão definidos nesta versão. Usar Python 3.12 e instalar as
+dependências com `uv sync` a partir da raiz. Consultar o registo antes de executar
+operações com efeitos na base de dados ou em ficheiros.
 
-## Tools registradas
-
-| Tool | Status | Comando | Quando usar | Registro |
-| --- | --- | --- | --- | --- |
-| marketing-agent | disponivel | `uv run marketing-agent --help` | Marca, precos, reservas, migracoes, painel, worker de texto e proxy de desenvolvimento. | `marketing_agent_cli.md` |
-| smoke_ollama | disponivel | `uv run python scripts/smoke_ollama.py --help` | Fumo semanal ou de um par 2C (`--eval-only`), numa base descartavel. | `smoke_ollama.md` |
-| playwright | disponivel | `uv run python -m playwright --help` | Testes do painel em Chromium real, separados por `-m browser` ou `-m e2e_browser`. | `playwright.md` |
-| vendor_three | disponivel | `uv run python scripts/vendor_three.py --help` | Importar o subconjunto Three.js fixado, verificando integridade e hashes. | `vendor_three.md` |
+| Registo | Consulta de ajuda | Âmbito |
+| --- | --- | --- |
+| [marketing-agent](marketing_agent_cli.md) | `uv run marketing-agent --help` | Marca, preços, reservas, migrações, painel, worker, comparação cega e proxy de desenvolvimento |
+| [Ollama](smoke_ollama.md) | `uv run python scripts/smoke_ollama.py --help` | Lote semanal de texto e imagem ou comparação de dois percursos em base descartável |
+| [Playwright](playwright.md) | `uv run python -m playwright --help` | Testes no Chromium da oficina, painel, lote e avaliação |
+| [Three.js](vendor_three.md) | `uv run python scripts/vendor_three.py --help` | Importação verificada do subconjunto usado pela oficina |

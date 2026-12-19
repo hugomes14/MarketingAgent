@@ -1,11 +1,10 @@
-# Registro de conhecimento
+# Medição de desempenho da oficina em dispositivos reais
 
 ## Metadata
 
 - Timestamp: `2026-11-14T11:40:00+00:00`
 - Autor: `agent`
-- Assunto: Medicao de desempenho da oficina 3D em dispositivos reais (M5, Plano 2D, Tarefa 11)
-- Status: `pendente` (a medicao em aparelhos reais e do responsavel; a tabela abaixo esta por preencher)
+- Estado — medição em dispositivos reais pendente. A tabela abaixo é um modelo.
 - Retestar em: sempre que a cena 3D, o Three.js vendored ou a qualidade adaptativa mudarem
 
 ## Achado
@@ -85,4 +84,4 @@ qualidade baixa em frames lentos sustentados e o utilizador pode sempre passar a
 
 ## Pendencias
 
-- Preencher a tabela no PC e no telemovel (M5, responsavel).
+- Registar os resultados no PC e no telemóvel, com versão do painel e do browser.

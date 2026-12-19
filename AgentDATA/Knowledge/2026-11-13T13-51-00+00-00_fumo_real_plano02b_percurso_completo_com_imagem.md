@@ -1,11 +1,11 @@
-# Registro de conhecimento
+# Ensaio histórico de três publicações com imagem no Ollama
 
 ## Metadata
 
 - Timestamp: `2026-11-13T13:51:00+00:00`
 - Autor: `agent`
 - Assunto: Teste de fumo do Plano 2B com modelos locais reais, percurso completo com imagem
-- Status: `ativo`
+- Estado do ensaio em novembro de 2026. Não mede o desempenho da v3 ou do Raspberry Pi.
 - Retestar em: depois de mudar modelos, `LLM_TIME_MULTIPLIER`, o Ollama ou o pipeline do pacote
 
 ## Achado
@@ -30,13 +30,15 @@ Script `scripts/smoke_ollama.py` com 3 publicacoes, foto sintetica e kit de marc
 sintetico. O processo foi lancado fora desta sessao e o log foi lido no fim. Esta nota
 transcreve os numeros do log `/tmp/marketing-agent-close-2b-smoke.log`.
 
-## Comandos
+## Repetir o ensaio
+
+Confirmar as variantes instaladas e o endereço do Ollama. O ensaio usou uma instância
+isolada de PostgreSQL. O exemplo abaixo usa o servidor de teste do projeto. Adaptar
+`--ollama-url` se o modelo estiver noutro anfitrião, como no [guia de execução](../tools/smoke_ollama.md).
 
 ```bash
-NO_PROXY=172.28.112.1,127.0.0.1,localhost .venv/bin/python -u scripts/smoke_ollama.py \
-  --posts 3 --model marketing-qwen2.5-14b:8k --reviewer-model marketing-qwen2.5vl-7b:8k \
-  --time-multiplier 5 --ollama-url http://<IP-do-host-WSL>:11434 \
-  --server-url postgresql+psycopg://marketing_agent:marketing_agent@127.0.0.1:5543/postgres
+uv run python scripts/smoke_ollama.py --posts 3 --time-multiplier 5 \
+  --model marketing-qwen2.5-14b:8k --reviewer-model marketing-qwen2.5vl-7b:8k
 ```
 
 ## Evidencia
@@ -75,13 +77,6 @@ rondas, incluindo a ultima (pode ser rigor excessivo do modelo de 7B ou regras d
 estritas; nao foi investigado). Nenhum pacote usou `fundo_ia_titulo`, por isso a geracao de
 fundo (`designer_imagem`) e a quota de imagens nao foram exercitadas contra modelos reais.
 
-## Consequencia operacional
-
-O 2B tem agora prova de funcionamento ponta a ponta com modelos reais locais, com a duracao
-esperada de cerca de 80 min para entrevista, perfil e uma semana de 3 publicacoes neste hardware
-(cerca de 2 tokens por segundo no 14B). O M5 do 2B (texto revisto com imagem) fica provado
-automaticamente para o percurso com foto.
-
 ## Riscos e limites
 
 - Um so percurso, um so run, foto sintetica, kit sintetico, gerador de imagem falso.
@@ -89,8 +84,8 @@ automaticamente para o percurso com foto.
   verificacao visual da imagem final por uma pessoa, painel no browser com modelos reais.
 - A latencia depende do Ollama do Windows (2 a 3 tokens por segundo no 14B).
 
-## Pendencias
+## O que voltar a medir
 
-- Verificacao manual no browser (M1 a M4, M6, M7) e uma semana real com o responsavel.
-- Escolher e confirmar o preco de um modelo pago de imagem antes de ativar `designer_imagem`.
-- Perceber porque o Revisor nunca aprova (6 voltas, 6 `rever`).
+Comparar o tempo e os códigos de violação da última revisão com novos ensaios.
+Os três pareceres finais foram `rever`. O motivo não foi determinado nessa execução.
+A avaliação do responsável e o custo de fundos pagos exigem provas próprias.

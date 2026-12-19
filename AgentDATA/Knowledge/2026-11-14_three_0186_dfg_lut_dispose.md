@@ -28,8 +28,7 @@ chamar texture.dispose no fim resolveu; instrumentacao removida do codigo final.
 ## Comandos
 
 ```bash
-LD_LIBRARY_PATH="$PWD/var/browser-deps/usr/lib/x86_64-linux-gnu" \
-  uv run pytest tests/browser/test_oficina_3d.py -m e2e_browser -k lifecycle -q
+uv run pytest tests/browser/test_oficina_3d.py -m e2e_browser -k lifecycle -q
 ```
 
 Usar TEST_DATABASE_URL exclusivo e nenhum pytest concorrente na mesma base.
@@ -66,6 +65,4 @@ uma aplicacao com varios renderers simultaneos a partilhar materiais/LUT.
 
 Evidencia em WebGL por software; nao constitui medicao no PC/telemovel do responsavel.
 
-## Pendencias
-
-Medicoes reais e acessibilidade do marco M5, com a tarefa11.
+Para a prova em hardware real, consultar o [protocolo de medição](2026-11-14T11-40-00+00-00_oficina_medidas_desempenho.md).

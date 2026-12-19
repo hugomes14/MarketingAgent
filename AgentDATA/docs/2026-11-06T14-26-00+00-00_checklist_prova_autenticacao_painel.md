@@ -1,10 +1,10 @@
-# Checklist de prova da autenticacao do painel (para o runbook do Plano 0)
+# Verificação da autenticação do painel na instalação de destino
 
 - Timestamp: `2026-11-06T14:26:00+00:00`
 - Autor: `agent`
-- Assunto: prova, no percurso real, da autenticacao por proxy confiavel (Tarefa 13)
-- Estado: **NAO EXECUTADO**. Os testes unitarios (`tests/panel/test_auth.py`) so provam a
-  condicao no codigo; a garantia de rede so se prova com `tailscale serve` e Docker reais.
+- Âmbito da prova — percurso de acesso ao painel através do proxy configurado.
+- Estado — sem resultado real registado. Os [testes de autenticação](../../tests/panel/test_auth.py)
+  cobrem o código. Registar separadamente a prova com o proxy e o Docker da instalação.
 
 ## Preparacao
 
@@ -21,7 +21,8 @@
 Requisito: uvicorn arrancado com `proxy_headers=False` (`--no-proxy-headers`) e
 `FORWARDED_ALLOW_IPS` nao definido no ambiente do contentor. Com a reescrita ativa,
 `request.client` vem de `X-Forwarded-For` e a verificacao de origem deixa de valer
-(`test_PROXY_HEADERS_MIDDLEWARE_BREAKS_THE_PEER_CHECK`). O lancador (Tarefa 15) tem de impor isto.
+(ver [autenticação](../../src/marketing_agent/panel/auth.py)). O [comando serve](../../src/marketing_agent/cli.py)
+desativa a reescrita e recusa `FORWARDED_ALLOW_IPS` definido.
 
 - [ ] Confirmar a linha de comando do uvicorn e `env | grep FORWARDED` vazio no contentor.
 - [ ] Peer direto (nao confiavel) com `X-Forwarded-For: <IP do proxy>` e login forjado -> 403.
@@ -39,7 +40,7 @@ Requisito: uvicorn arrancado com `proxy_headers=False` (`--no-proxy-headers`) e
 | 5 | Pelo Serve, a partir de dispositivo `tagged` | 401 (sem cabecalho de utilizador) |
 | 6 | Pelo Serve, com utilizador da tailnet fora de `PANEL_ALLOWED_LOGINS` | 403 "Acesso negado." |
 | 7 | Pelo Serve, cliente envia `Tailscale-User-Login` forjado no pedido | Serve substitui/remove; vale a identidade real |
-| 8 | Com `PANEL_ALLOWED_LOGINS=[]` | 403 para todos, incluindo o dono |
+| 8 | Arrancar o painel com `PANEL_ALLOWED_LOGINS=[]` | Arranque recusado pela [validação da aplicação](../../src/marketing_agent/panel/app.py) |
 | 9 | Pelo Serve, com o hostname real da tailnet em `PANEL_ALLOWED_HOSTS` | 200 (o hostname real tem de estar na lista) |
 | 10 | Direto ao painel (peer confiavel) com `Host: evil.example` e login valido | 400 "Pedido recusado." (DNS rebinding) |
 

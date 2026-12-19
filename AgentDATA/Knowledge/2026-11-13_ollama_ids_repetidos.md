@@ -1,64 +1,31 @@
-# Ollama: identificadores repetidos na API compativel
+# Identificadores de chamadas e acerto de custos no Ollama
 
-- Timestamp: 2026-11-13T00:00:00+00:00 (registo diario, Europe/Lisbon).
-- Autor: Codex.
-- Estado: colisao observada, correcao com testes de regressao e chamadas reais curtas.
+- Observação de `2026-11-13T00:00:00+00:00` e revisão da correção `0b8eb47`.
+- Retestar ao alterar os adaptadores, introduzir um gateway ou mudar a política de retoma.
 
-## Evidencia
+## Evidência e correção
 
-O fumo com contexto 8192 e multiplicador de tempos 5 ultrapassou o erro original:
+Dois pedidos diferentes receberam o mesmo identificador `chatcmpl-944` no endpoint
+compatível com OpenAI. A restrição de unicidade de `cost_entry` impediu o segundo
+acerto. A resposta já tinha chegado e o trabalho voltou à fila.
 
-| Fase | Tempo | Resultado |
-| --- | ---: | --- |
-| Entrevista | 726,0 s | seis respostas completed |
-| Perfil | 276,2 s | sucesso |
-| Diagnostico | 521,1 s | sucesso |
-| Estrategia | 240,9 s | sucesso, duas propostas |
-| Biblioteca/kit | 0,1 s | sucesso |
-| Base | 0,2 s | sucesso |
-| Plano | 516,1 s | tres publicacoes, 2026-W47 |
-| Primeiro job | 596,1 s | pacote em in_review |
-| Segundo job | 530,9 s | falha no acerto de custo |
+O [adaptador](../../src/marketing_agent/llm/openai_adapter.py) distingue servidores
+compatíveis e identifica aí a chamada como `compat:<uuid>:<id-original>`.
+O identificador original permanece visível para correlação. O acerto da mesma reserva
+continua idempotente. Os testes com respostas simuladas reproduziram a colisão.
+O [ensaio completo posterior](2026-11-13T13-51-00+00-00_fumo_real_plano02b_percurso_completo_com_imagem.md)
+terminou com 39 lançamentos sem repetição de identificadores.
 
-Na segunda revisao visual do segundo pacote, cost_entry recusou a UNIQUE
-uq_cost_entry_provider_request_id: o servidor devolvera chatcmpl-944, ja existente na base.
-A resposta tinha sido recebida, mas o acerto nao ficou gravado; o passo passou a unknown_outcome
-e o job ficou queued, com AgentRunFailed. Nao foi um timeout nesta chamada.
+## Risco na retoma
 
-Antes de interromper, havia um pacote em in_review, dois drafting, onze execucoes do Diretor
-succeeded, quatro do Designer succeeded e tres do Revisor succeeded. O Designer tinha duas
-saidas invalidas corrigidas. O terceiro job ja arrancara. Interrompeu-se apenas o processo
-deste fumo com SIGINT para nao gastar mais inferencia antes de corrigir a contabilizacao;
-a base descartavel foi entregue a limpeza normal do script. Nao houve publicacao externa.
+O UUID local identifica uma chamada ao adaptador. Uma nova chamada pode cobrar de novo.
+Se a gravação falhar depois de o fornecedor responder, o
+[motor](../../src/marketing_agent/harness/engine.py) tenta marcar a reserva como
+`unknown_outcome` e propaga o erro. Uma falha da execução de texto pode resultar
+numa nova tentativa do [worker](../../src/marketing_agent/jobs/worker.py).
+A revisão estática identificou esse risco. Não foi reproduzida uma dupla cobrança.
 
-## Correcao
-
-OpenAiClient distingue endpoints oficiais de servidores compativeis pela base_url. Para um
-servidor compativel, provider_request_id recebe `compat:<uuid-por-chamada>:<id-original>`.
-O sufixo preserva a correlacao e cada chamada legitima recebe identidade local unica, mesmo
-quando o backend reutiliza ids curtos entre chamadas ou modelos. A API oficial api.openai.com
-e os seus subdominios mantem os ids originais sem alteracao.
-
-Nao se removeu a restricao UNIQUE nem se alterou a idempotencia por reserva: repetir o acerto
-da MESMA reserva continua a devolver o lancamento existente. A mudanca distingue chamadas
-realmente diferentes, nao autoriza repetir um pedido cujo resultado e desconhecido.
-
-## Validacao
-
-- Teste com SDK falso a devolver o mesmo id duas vezes: ids auditados distintos e mesmo conteudo/uso.
-- Testes parametrizados: ids oficiais conservados, com base_url ausente, oficial e regional.
-- Teste integrado do motor: duas chamadas com id original repetido, duas reservas settled e
-  dois lancamentos de custo sem colisao.
-- Duas chamadas reais curtas ao Ollama produziram ids no formato compat, distintos e com o
-  id original no sufixo; sem APIs pagas. Isto confirma a integracao real do adaptador, mas nao
-  constitui uma repeticao do fumo semanal completo.
-- Suite completa: 2515 passed, 3 deselected in 115.80s (antes de acrescentar o teste integrado).
-- Suite focada final com motor, adaptador e Chromium: 103 passed, 1 deselected in 6.75s.
-- Mypy src scripts e ruff limpos.
-
-## Pendencias
-
-Repetir o fumo completo de tres publicacoes com a correcao, conservando 8192 e multiplicador 5.
-O teste longo interrompido nao e declarado aprovado. A correcao dos tempos ja foi confirmada
-nas fases de entrevista, perfil, diagnostico e plano, mas a latencia total e elevada neste
-hardware. Os marcos manuais e a geracao paga continuam independentes desta correcao.
+Antes de autorizar um fornecedor pago, verificar a unicidade dos identificadores por
+adaptador, a conciliação de reservas e o comportamento numa interrupção entre resposta
+e gravação. Para reexaminar a alteração original, usar `git show 0b8eb47 --stat`.
+Ver a prova de recuperação na [etapa C](../docs/2026-12-19T10-06-57+00-00_plano_execucao_v3.md).

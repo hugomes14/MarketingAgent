@@ -3,7 +3,7 @@
 ## Metadata
 
 - Nome: `marketing-agent`
-- Timestamp: `2026-11-09T18:00:00+00:00`
+- Registo de `2026-11-09T18:00:00+00:00`, revisto em 19 de dezembro de 2026.
 - Status: `disponivel`
 - Runtime: Python 3.12 (entry point `marketing_agent.cli:main`, instalado com `uv sync`)
 - Origem: este repositorio (`src/marketing_agent/cli.py`)
@@ -11,13 +11,12 @@
 
 ## Objetivo
 
-Operar o sistema localmente: criar a marca, sincronizar precos, recuperar reservas, migrar a base,
-servir o painel e processar a fila de geracao de texto (worker).
+Administrar a marca, preços, reservas, migrações, painel, fila de trabalhos e comparação cega.
 
 ## Quando usar
 
-Preparar uma instalacao local, recuperar reservas apos uma morte do processo, servir o painel,
-gerar em segundo plano o texto das publicacoes aprovadas no plano (`worker`).
+Preparar uma instalação local e operar o painel e o worker. A aprovação do plano
+enfileira os pacotes de texto e imagem. A publicação externa está prevista para a v3.
 
 ## Quando nao usar
 
@@ -37,8 +36,8 @@ uv run marketing-agent --help
 | `sync-prices [--file P ...]` | Sincroniza precos de modelos | `marketing-agent sync-prices --file config/model_prices.yaml` |
 | `recover-reservations [--older-than-minutes N]` | Marca reservas abertas antigas como `unknown_outcome`; N abaixo do minimo seguro e recusado (saida 2) e, omitido, usa o minimo: 8 min com `LLM_TIME_MULTIPLIER=1`, 35 min com 5 (= `worker_stale_after` arredondado para cima) | `marketing-agent recover-reservations --older-than-minutes 10` (so com multiplicador 1) |
 | `migrate` | Alembic `upgrade head` | `marketing-agent migrate` |
-| `serve [--host --port --allow-non-loopback]` | Serve o painel (uvicorn, `proxy_headers=False`) | `marketing-agent serve` |
-| `worker` | Processa a fila de geracao (Copywriter, Designer, Revisor), um job de cada vez, ate `SIGINT`/`SIGTERM`; um so por base de dados | `marketing-agent worker` |
+| `serve [--host HOST] [--port PORT] [--allow-non-loopback]` | Serve o painel com `proxy_headers=False` | `marketing-agent serve` |
+| `worker` | Gera texto e imagem, revê imagens carregadas e processa pares de avaliação. Um trabalho de cada vez, um worker por base | `marketing-agent worker` |
 | `eval run --set NOME [--yes]` | Mostra pacotes, teto e referencia mensal; confirma e cria a corrida com jobs de menor prioridade | `marketing-agent eval run --set briefs_v1` |
 | `eval report RUN_ID` | Exporta relatorio revelado para AgentDATA/docs, sem sobrescrever ficheiros | `marketing-agent eval report ID` |
 | `dev-proxy --login L [--name N --listen H:P --upstream H:P]` | Proxy local de desenvolvimento que injeta a identidade | `marketing-agent dev-proxy --login dono@local` |
@@ -49,7 +48,7 @@ uv run marketing-agent --help
 jobs). Mostra o teto em USD sem arredondar a centimos. O conjunto fica em `EVALS_DIR`
 e exige perfil, estrategia, kit e referencias validas.
 `eval report` sai com 2 antes da revelacao ou para uma corrida de outra marca. O ficheiro leva
-timestamp e conjunto no nome. Inclui as notas da avaliacao, as limitacoes e a pergunta D35.
+timestamp e conjunto no nome. Inclui as notas, as limitações e a decisão sobre cada papel.
 Verifique se as notas podem ser partilhadas antes de divulgar o relatorio. Os minutos de
 edicao conservam as categorias (0, 1, 2–5, mais de 5), sem inventar medias para intervalos abertos.
 O worker executa os dois percursos; avaliacoes escrevem apenas tabelas de avaliacao, media e
@@ -71,7 +70,7 @@ Saida 0 ok, 2 uso ou configuracao invalida, 1 erro inesperado. O `worker` sai co
 ## Efeitos colaterais
 
 Escreve na base de `DATABASE_URL` (marca, precos, reservas, esquema); `serve` e `dev-proxy` abrem
-portas em loopback; o arranque do painel marca reservas antigas como `unknown_outcome`. O `worker`
+portas em loopback por omissão. O arranque do painel marca reservas antigas como `unknown_outcome`. O `worker`
 grava `post_revision`, `agent_run` e custos. Toma, antes de tudo, um lock de sessao do Postgres
 (`pg_try_advisory_lock`, chave `WORKER_LOCK_KEY` em `jobs/singleton.py`) numa ligacao dedicada em
 autocommit, aberta durante toda a vida do processo: so existe um worker por base de dados (os
@@ -100,8 +99,10 @@ ROLE_ROUTES=  # o worker exige rotas copywriter, designer e revisor (fornecedor 
 LLM_TIME_MULTIPLIER=  # 1 a 10, igual no painel, no worker e no dev-proxy
 PANEL_CSRF_SECRET_FILE=
 PANEL_ALLOWED_LOGINS=
-FORWARDED_ALLOW_IPS=  # nao pode estar definida para `serve`
 ```
+
+Remover `FORWARDED_ALLOW_IPS` do ambiente do processo. O comando `serve` recusa
+a variável mesmo que tenha um valor vazio.
 
 ## Exemplos
 
@@ -109,9 +110,12 @@ Ver `README.md`, secao "Correr localmente".
 
 ## Validacao
 
+Antes de executar os testes, preparar a base descartável e definir `TEST_DATABASE_URL`
+conforme o [README](../../README.md). As fixtures recriam o esquema da base de teste.
+
 ```bash
 uv run marketing-agent --help
-uv run pytest tests/test_cli.py tests/test_dev_proxy.py tests/jobs/test_worker.py
+uv run pytest tests/test_cli.py tests/test_dev_proxy.py tests/jobs/test_worker.py tests/evals/test_cli_eval.py
 ```
 
 ## Riscos e limites
@@ -120,8 +124,9 @@ Antes de arrancar o `worker` desta versao, parar qualquer worker antigo (sem loc
 worker tem de ser ligacao direta ou em modo de sessao (nao pgbouncer em modo de transacao): o lock e
 de sessao.
 
-`serve` recusa `FORWARDED_ALLOW_IPS` e hosts fora do loopback; `dev-proxy` so escuta em loopback e
-nao e um mecanismo de autenticacao. O `worker` gasta orcamento (chamadas ao LLM) e corre um so job
+`serve` recusa `FORWARDED_ALLOW_IPS` definido. Para escutar fora de loopback, requer
+`--allow-non-loopback` e deve ficar atrás do proxy confiável. O `dev-proxy` só escuta
+em loopback e injeta a identidade de desenvolvimento. O `worker` gasta orçamento e corre um só job
 de cada vez: um segundo `worker` sobre a mesma base e recusado pelo lock.
 
 ## Documentacao relacionada

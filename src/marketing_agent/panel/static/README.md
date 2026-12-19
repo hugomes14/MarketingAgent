@@ -60,13 +60,9 @@ falhas de rede e dados hostis. Continuam a existir os links normais para uso sem
 
 ## vendor/three/
 
-Three.js0.186.1 local, MIT, com subconjunto de addons e sem Node/build.
-[Proveniencia, hashes e atualizacao](vendor/three/README.md).
-A ferramenta scripts/vendor_three.py verifica o SHA512 npm antes de ler o arquivo e altera
-apenas imports nus para caminhos relativos. A vista2D nao carrega estes ficheiros;
-a vista3D importa-os dinamicamente desde a tarefa9.
+O painel serve o [Three.js 0.186.1 e os módulos locais](vendor/three/README.md).
+A ferramenta `scripts/vendor_three.py` verifica a integridade do pacote antes de o ler
+e converte as importações de `three` em caminhos relativos.
 
-
-A tarefa9 acrescenta a cena MIT da referencia e o wrapper oficina3d.js em oficina/.
-[Origem, licenca e alteracoes por ficheiro](oficina/README.md). Com WebGL e sem movimento
-reduzido, main.js importa a cena dinamicamente; os links2D permanecem disponiveis.
+A vista 3D carrega a [cena e os módulos da oficina](oficina/README.md) dinamicamente.
+A vista 2D funciona sem carregar o Three.js.
