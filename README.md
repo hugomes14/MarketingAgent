@@ -15,6 +15,15 @@ artefactos; todo o custo de LLM passa por um registo único (reserva, acerto e a
 orçamento mensal é uma referência que informa e não bloqueia; os segredos vivem em ficheiros e
 nunca em logs, mensagens de erro ou no `.env`.
 
+## Planeamento em vigor
+
+O [plano mestre v3](AgentDATA/docs/2026-12-19T10-03-07+00-00_plano_mestre_v3.md)
+define o próximo piloto e o [plano de execução](AgentDATA/docs/2026-12-19T10-06-57+00-00_plano_execucao_v3.md)
+organiza a migração para LangGraph, LangChain, RAG com embeddings locais e MCP para a Meta.
+Os ensaios decorrem no PC com contas de teste. A primeira semana real fica reservada
+para o Raspberry Pi. Os planos anteriores ficam como histórico. As instruções de instalação
+abaixo descrevem a versão atual.
+
 ## Requisitos
 
 - Python 3.12 e [uv](https://docs.astral.sh/uv/).
@@ -557,7 +566,7 @@ conhecimento, contexto e registos ficam em [`AgentDATA/`](AgentDATA/). Detalhes 
 ## O que ainda não está feito
 
 - Fecho operacional do Plano 02b (tarefa 16), avaliação humana e decisões da comparação
-  (02c), publicação (Plano 3), revisão mensal e triagem (Plano 5). A oficina (02d) está
+  (02c), publicação e revisão mensal. A triagem de mensagens fica para depois do piloto. A oficina (02d) está
   implementada e validada automaticamente; faltam a revisão final do ramo e as verificações
   manuais M1 a M6 (ver `AgentDATA/context/2026-11-13_plano02d_oficina_estado.md`).
   O lote já mostra a imagem, permite trocar a fotografia e carregar uma imagem à mão;
